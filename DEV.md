@@ -9,7 +9,7 @@
 | --- | --- |
 | 仓库 | `https://github.com/0314wdc/local-quota`（**公开**；仅用于 GitHub Releases 在线更新，未发布 npm、未上架插件市场） |
 | 默认分支 | `main` |
-| 当前发布版本 | **v1.3.0**（新增在线更新；tag `v1.3.0`） |
+| 当前发布版本 | **v1.3.0**（新增在线更新；tag `v1.3.0` → commit `1514bd6`；Release id `504962628`，Actions #52910459622 success） |
 | Release 安装包 | 手机 `local-quota-1.3.0.tgz`；电脑 `local-quota-1.3.0-desktop.zip`；更新器用 `local-quota-1.3.0-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
 | 本地开发目录 | 任意目录中的本仓库 clone（路径随机器；不要把真实路径写进公开文档） |
 | 测试命令 | `npm test`（离线冒烟，不联网） |
@@ -100,7 +100,7 @@
 | 2026-12-08 | 适配器补 `imageRequestPricing`/`imageRequestTarget`；版本号显示；`scripts/`、CI、`.gitignore`；版本升 1.2.0 | 17 个临时套件全绿；`npm test` 通过 | `v1.2.0` | 建 GitHub 仓库 |
 | 2026-12-31 | 创建私有 GitHub 仓库并推送 `main` + `v1.2.0`；Actions 跑通；Release 上传 tgz；修正仓库描述编码；新增本开发文档、修正 README 过时文案 | release 资产 SHA 与本地一致；`npm test` | 见 `git log -1`（docs-only commit，版本仍 1.2.0） | 等用户选多设备同步方案 / 是否公开仓库 |
 | 2026-12-31 | Release 页加平台说明并补 `local-quota-1.2.0-desktop.zip` + 平台 manifest；新增 `scripts/release.mjs`（生成手机 tgz、电脑 zip、manifest、发布说明）；workflow 改为用该脚本并上传三类资产；README/DEV 更新 | 本地 `node scripts/release.mjs --out …` 生成 4 个文件；zip 可正常解压；文件列表与 tgz 一致；`npm test` | 见 `git log -1`（CI/文档提交，运行时代码未变，版本仍 1.2.0） | 等用户决定是否公开仓库并发布 npm / 市场索引 |
-| 2026-12-31 | 实现 v1.3.0 在线更新（新 `lib/update.js`、`POST /quota/upgrade`、网页更新按钮、手机 usage 面板 `updatePlugin`）；公开仓库前清理文档与 git 历史中的个人路径/账号信息；`engines.dsh` 放宽；发布 v1.3.0 | mock GitHub API + 真实 release 资产验证手机 tgz 与电脑 zip 两条更新路径、sha 校验、备份、up-to-date；匿名下载真实 v1.3.0 两包并装进临时旧目录均成功；npm test | tag `v1.3.0` | 用户在真机点「在线更新」确认（首次需手动装 v1.3.0） |
+| 2026-12-31 | 实现 v1.3.0 在线更新（新 `lib/update.js`、`POST /quota/upgrade`、网页更新按钮、手机 usage 面板 `updatePlugin`）；公开仓库前清理文档与 git 历史中的个人路径/账号信息；`engines.dsh` 放宽；发布 v1.3.0 | mock GitHub API + 真实 release 资产验证手机 tgz 与电脑 zip 两条更新路径、sha 校验、备份、up-to-date；匿名下载真实 v1.3.0 两包并装进临时旧目录均成功；npm test | `1514bd6` / tag `v1.3.0` / Actions #52910459622 | 用户在真机点「在线更新」确认（首次需手动装 v1.3.0） |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。
@@ -405,8 +405,11 @@ npm run release:assets -- --out dist  # 应生成 tgz、-desktop.zip、-manifest
   账号 `0314wdc` 已存在本机 Windows 凭据管理器。换机器/掉登录：
   `git-credential-manager github login --browser`（或 `--device`），不要找用户要密码/验证码。
 - `git push` 成功后：`git status` 应显示 `main...origin/main` 同步。当前发布 `v1.3.0`：
-  Actions 自动构建并上传 `local-quota-1.3.0.tgz`、`local-quota-1.3.0-desktop.zip` 与
-  `local-quota-1.3.0-manifest.json`；准确的文件大小与 sha256 见 Release 页及 `npm run release:assets` 的输出。
+  tag `v1.3.0` → commit `1514bd6` → Actions #52910459622 success；
+  `local-quota-1.3.0.tgz` 78,495 bytes（sha256 `c5ffd7797445d737620f32958ff5cbd1f5262a193d2de768507c737edfa8be04`）、
+  `local-quota-1.3.0-desktop.zip` 90,700 bytes（sha256 `43d6f19f88f15a560eeab4f1ad7d0f616466003ba9936f4dab03110aa432fbd2`）、
+  `local-quota-1.3.0-manifest.json` 929 bytes（sha256 `b0840b29a41f4b0b1dbbb8515f78ec3c195865d5a3ca199fee276ffb8b7716c0`）；
+  Release id `504962628`，说明由 `scripts/release.mjs` 自动生成。
 - Release 说明由 `scripts/release.mjs` 自动生成。已用真实网络把 Release 的手机 tgz 与电脑 zip 各下载并装进
   临时旧目录验证（未入库的临时套件，不依赖它们做回归）。
 - **历史说明**：`v1.3.0` 是首个公开版本；为使公开仓库只包含干净历史，2026-12-31 用当前文件树新建了公开仓库，
