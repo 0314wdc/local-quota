@@ -9,7 +9,7 @@
 | --- | --- |
 | 仓库 | `https://github.com/0314wdc/local-quota`（**公开**；仅用于 GitHub Releases 在线更新，未发布 npm、未上架插件市场） |
 | 默认分支 | `main` |
-| 当前发布版本 | **v1.3.2**（更新确认、结果提示、手机优先插件管理器；tag `v1.3.2`） |
+| 当前发布版本 | **v1.3.2**（更新确认、结果提示、手机优先插件管理器；tag `v1.3.2` → commit `194271e`；Release id `505424964`，Actions #52977114508 success） |
 | Release 安装包 | 手机 `local-quota-1.3.2.tgz`；电脑 `local-quota-1.3.2-desktop.zip`；更新器用 `local-quota-1.3.2-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
 | 本地开发目录 | 任意目录中的本仓库 clone（路径随机器；不要把真实路径写进公开文档） |
 | 测试命令 | `npm test`（离线冒烟，不联网） |
@@ -113,7 +113,7 @@
 | 2026-12-31 | Release 页加平台说明并补 `local-quota-1.2.0-desktop.zip` + 平台 manifest；新增 `scripts/release.mjs`（生成手机 tgz、电脑 zip、manifest、发布说明）；workflow 改为用该脚本并上传三类资产；README/DEV 更新 | 本地 `node scripts/release.mjs --out …` 生成 4 个文件；zip 可正常解压；文件列表与 tgz 一致；`npm test` | 见 `git log -1`（CI/文档提交，运行时代码未变，版本仍 1.2.0） | 等用户决定是否公开仓库并发布 npm / 市场索引 |
 | 2026-12-31 | 实现 v1.3.0 在线更新（新 `lib/update.js`、`POST /quota/upgrade`、网页更新按钮、手机 usage 面板 `updatePlugin`）；公开仓库前清理文档与 git 历史中的个人路径/账号信息；`engines.dsh` 放宽；发布 v1.3.0 | mock GitHub API + 真实 release 资产验证手机 tgz 与电脑 zip 两条更新路径、sha 校验、备份、up-to-date；匿名下载真实 v1.3.0 两包并装进临时旧目录均成功；npm test | `1514bd6` / tag `v1.3.0` / Actions #52910459622 | 用户在真机点「在线更新」确认（首次需手动装 v1.3.0） |
 | 2026-12-31 | 修复 DSH 0.4 兼容：`connection.requestRejection` 已移除导致 `/quota/*` 抛错、HTTP 400；改为旧版存在时才调用，DSH 0.4 由 WebServer 默认 `auth: 'required'` 校验；版本升 v1.3.1 并发布 | `npm test` 新增：无 `requestRejection` 时 `/quota/state` 返回 200、`/quota/upgrade` 可达；旧版栅栏仍生效；匿名下载真实 v1.3.1 两包装进 1.3.0 临时目录均成功 | `fb01435` / tag `v1.3.1` / Actions #52921630381 | 用户重启 DSH 后重试在线更新 |
-| 2026-12-31 | v1.3.2：电脑在线更新移到标题栏最右并加确认；手机加确认视图 + 面板结果 callout；手机优先用 `pluginManager.installBundle` 安装校验过的 tgz，否则回退直接写文件（HMR 时用 `runExclusive`）；更新必需文件校验；新增 `PHONE-UPDATE-DEV.md` | `npm test` 新增确认/取消、管理器安装/失败、暂存持久化测试；电脑/手机上真实更新待验证 | tag `v1.3.2` | 用户实测电脑 v1.3.1 → v1.3.2 在线更新；手机 AI 按文档测真机 |
+| 2026-12-31 | v1.3.2：电脑在线更新移到标题栏最右并加确认；手机加确认视图 + 面板结果 callout；手机优先用 `pluginManager.installBundle` 安装校验过的 tgz，否则回退直接写文件（HMR 时用 `runExclusive`）；更新必需文件校验；新增 `PHONE-UPDATE-DEV.md` | `npm test` 新增确认/取消、管理器安装/失败、暂存持久化测试；匿名下载真实 v1.3.2 两包并做 1.3.1→1.3.2 临时目录安装通过；假管理器验证调用参数与暂存路径 | `194271e` / tag `v1.3.2` / Actions #52977114508 | 用户实测电脑 v1.3.1 → v1.3.2 在线更新；手机 AI 按文档测真机 |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。
@@ -442,7 +442,10 @@ npm run release:assets -- --out dist  # 应生成 tgz、-desktop.zip、-manifest
   账号 `0314wdc` 已存在本机 Windows 凭据管理器。换机器/掉登录：
   `git-credential-manager github login --browser`（或 `--device`），不要找用户要密码/验证码。
 - `git push` 成功后：`git status` 应显示 `main...origin/main` 同步。当前发布 `v1.3.2`：
-  tag `v1.3.2`；准确 commit / Actions run / Release id / 资产大小与 sha256 在发布后记录到本节，或看 Release 页。
+  tag `v1.3.2` → commit `194271e` → Actions #52977114508 success → Release id `505424964`；
+  `local-quota-1.3.2.tgz` 83,018 bytes（sha256 `770d9320b5c5f5f6ff22ceae523c4dad413a354a63e19b26356ff050067b16c8`）、
+  `local-quota-1.3.2-desktop.zip` 95,373 bytes（sha256 `f204a9644ae419025962c33e6138d1032d2a7de04abe21249641fb61da80f246`）、
+  `local-quota-1.3.2-manifest.json` 929 bytes（sha256 `f8273aff4f547c7aa3441b4b2dbd3719a7701fb7d1c8078c2b9e0f4979c6d0c7`）。
 - 上一版 `v1.3.1`：tag `v1.3.1` → commit `fb01435` → Actions #52921630381 success → Release id `505034234`；
   `local-quota-1.3.1.tgz` 79,474 bytes（sha256 `14916276ae8453dcbe56785ae1b959d709a73e1d3f35327599de15feb745dbfa`）、
   `local-quota-1.3.1-desktop.zip` 91,704 bytes（sha256 `ad58b659db7d9fca0ac4f820dc9c6ce4e59a793d51d9967f41104d8f7d676985`）。
