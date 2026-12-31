@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const modules = ['index.js', 'client.js', 'lib/store.js', 'lib/wire.js', 'lib/adapter.js', 'lib/models.js', 'lib/panel.js', 'lib/native.js', 'lib/host.js', 'lib/listing.js', 'lib/update.js']
+const modules = ['index.js', 'client.js', 'lib/store.js', 'lib/wire.js', 'lib/adapter.js', 'lib/models.js', 'lib/panel.js', 'lib/native.js', 'lib/host.js', 'lib/listing.js', 'lib/update.js', 'lib/links.js', 'lib/lan.js']
 
 let failures = 0
 const ok = (cond, label, detail = '') => {
@@ -242,6 +242,85 @@ try {
 }
 services.connection = previousConnection
 process.env.DSH_HOME = previousHome
+
+/* ---------- 6. 共享链接池 ---------- */
+console.log('\n[6] 共享链接池')
+const linkHome = mkdtempSync(join(tmpdir(), 'local-quota-links-'))
+process.env.DSH_HOME = linkHome
+const { addLink, normalizeLinkUrl, readLinks, removeLink, updateLink, MAX_LINKS } = await import(new URL('../lib/links.js', import.meta.url).href)
+ok(readLinks().length === 0, '初始为空')
+ok(normalizeLinkUrl('https://a.example.com/').url === 'https://a.example.com/', '保留 https 地址')
+ok(normalizeLinkUrl('a.example.com').url === 'https://a.example.com/', '缺协议补 https')
+let blocked = false
+try { normalizeLinkUrl('javascript:alert(1)') } catch { blocked = true }
+ok(blocked, '拒绝 javascript: 地址')
+const first = addLink({ url: 'https://a.example.com', note: '备用', name: '' })
+ok(first.name === 'a.example.com', '没填名称时用域名', first.name)
+ok(readLinks().length === 1 && readLinks()[0].note === '备用', '写入并读回')
+const second = addLink({ url: 'https://b.example.com', name: 'B 站', accountId: 'acc-1' })
+ok(readLinks().length === 2, '可以追加多条')
+updateLink(second.id, { note: '月付', name: '' })
+ok(readLinks().find((row) => row.id === second.id)?.note === '月付', '更新备注')
+ok(readLinks().find((row) => row.id === second.id)?.name === 'B 站', '空名称不改原名')
+removeLink(first.id)
+ok(readLinks().length === 1, '删除一条')
+let limitHit = false
+try {
+  for (let i = readLinks().length; i <= MAX_LINKS; i++) addLink({ url: `https://x${i}.example.com` })
+} catch { limitHit = true }
+ok(limitHit, '到达上限后拒绝新增')
+process.env.DSH_HOME = previousHome
+
+/* ---------- 7. 局域网发现协议 ---------- */
+console.log('\n[7] 局域网发现')
+const lan = await import(new URL('../lib/lan.js', import.meta.url).href)
+ok(lan.subnetBroadcast('192.168.1.5', '255.255.255.0') === '192.168.1.255', '/24 广播地址')
+ok(lan.subnetBroadcast('10.0.3.9', '255.255.0.0') === '10.0.255.255', '/16 广播地址')
+ok(lan.subnetBroadcast('1.2.3.4', '0.0.0.0') === undefined, '拒绝 /0 掩码')
+ok(lan.broadcastTargets([{ broadcast: '192.168.1.255' }]).includes('255.255.255.255'), '总带上全局广播')
+const future = Date.now() + 60_000
+const reply = lan.parseShareReply({
+  t: 'lq-share', v: 1, nonce: 'n1', instance: 'i1', token: 'a'.repeat(32), port: 5000,
+  expiresAt: future, name: 'quota-accounts.json', platform: 'dsh-go', device: 'phone', count: 2,
+}, '192.168.1.9')
+ok(reply?.url === `http://192.168.1.9:5000/${'a'.repeat(32)}`, '下载地址用 UDP 源地址拼', reply?.url)
+ok(reply?.platform === 'dsh-go' && reply?.count === 2, '平台/账号数透传')
+const badReply = (patch) => lan.parseShareReply({ t: 'lq-share', v: 1, nonce: 'n', instance: 'i', token: 'a'.repeat(32), port: 5000, expiresAt: future, ...patch }, '192.168.1.9')
+ok(badReply({ token: 'zz' }) === undefined, '拒绝非法 token')
+ok(badReply({ port: 70000 }) === undefined, '拒绝非法端口')
+ok(badReply({ expiresAt: Date.now() - 1000 }) === undefined, '拒绝已过期')
+ok(badReply({ v: 2 }) === undefined, '拒绝未知版本')
+ok(lan.parseShareReply({ t: 'lq-share', v: 1, nonce: 'n', instance: 'i', token: 'a'.repeat(32), port: 5000, expiresAt: future }, 'evil.example') === undefined, '拒绝非 IP 来源')
+
+// 起一个真实分享 + UDP 应答，再用一次真实探测确认「搜索才有人应答」。
+const shareServer = await lan.startShareServer({ body: '{"accounts":[]}', ttlMs: 30_000 })
+const instanceId = lan.newInstance()
+const responder = await lan.startResponder(() => ({
+  instance: instanceId,
+  token: shareServer.token,
+  port: shareServer.port,
+  expiresAt: shareServer.expiresAt,
+  name: 'quota-accounts.json',
+  platform: 'desktop',
+  device: 'smoke',
+  count: 0,
+}))
+if (responder === undefined) {
+  console.log('  skip UDP 端口不可用（环境限制），跳过真实探测')
+} else {
+  const found = await lan.discoverShares({ timeoutMs: 1200, targets: ['127.0.0.1'] })
+  const hit = found.find((row) => row.instance === instanceId)
+  ok(hit !== undefined, '搜索能发现正在分享的设备')
+  if (hit !== undefined) {
+    const response = await fetch(hit.url)
+    ok(response.status === 200, '按发现结果能下载分享文件')
+    await response.text()
+  }
+  responder.close()
+  const after = await lan.discoverShares({ timeoutMs: 400, targets: ['127.0.0.1'] })
+  ok(!after.some((row) => row.instance === instanceId), '停止分享后搜索不到')
+}
+shareServer.close()
 
 console.log(`\n${failures === 0 ? '全部通过' : `${failures} 项失败`}`)
 process.exit(failures === 0 ? 0 : 1)

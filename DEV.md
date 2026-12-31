@@ -61,6 +61,10 @@
 - [x] 导出 → 浏览器下载 `quota-accounts.json`；选文件导入（文件名不限）；手机支持填路径导入。
 - [x] 局域网一键分享：插件**自建临时 HTTP 服务**（随机端口、绑 `0.0.0.0`），只提供该文件，
   token 16 字节随机、15 分钟过期、最多 5 次下载，插件卸载/重载即关端口。
+- [x] **局域网互传 + 共享链接池**（v1.4.0，电脑端）：分享期间才在 UDP `39876` 应答；另一端**点「搜索附近」**
+  才发一次探测（发现即用、没人分享就“没有发现”，不常驻广播）；搜到后由用户点导入，主机下载、token 不出主机。
+  新增「共享链接」页签：供应商网站 + 备注 + 可选关联账号，点开即跳转，最多 40 条，不存任何 Token。
+  手机端同款界面等手机 AI 的修改回来再接（协议已在 `lib/lan.js` 与 `PHONE-AI-CHECKLIST.md` §5 定好）。
 - [x] 修复 `MODEL_SWITCH_COMPACTION_FAILED`：适配器补齐 `imageRequestPricing()` / `imageRequestTarget()`。
 - [x] 修复手机端「这部分无法显示」：`collapsible` 里不再嵌套 `form`，所有表单在顶层按需渲染。
 - [x] 脚手架：`scripts/smoke.mjs`（`npm test`）、`scripts/pack.mjs`、GitHub Actions
@@ -103,8 +107,8 @@
   服务是否存在、`installBundle` 返回值和 App 重启后的状态。
 - [ ] **手机导入自选文件**：DSH Go `files` 能力（NA v1.3）；需要 App/桥支持 `caps.features.files`。
   设计与验收见 `PHONE-AI-CHECKLIST.md` §4。当前未实现，旧下载目录/手填路径导入保留。
-- [ ] **局域网分享自动发现 + 手机发起分享**：PC 与手机共用的分享服务器/UDP 发现协议、
-  自动发现并显式点选导入、手机发起/停止分享。设计与验收见 `PHONE-AI-CHECKLIST.md` §5。当前未实现。
+- [ ] **手机端发起分享/搜索**：`lib/lan.js` 的协议与电脑端已实现并测试；手机 `native.js`/`panel.js`
+  的界面（dsh-go 面板或 `routes` 顶层区域）尚未接，等手机 AI 的改动合并，设计见 `PHONE-AI-CHECKLIST.md` §5。
 - [ ] **搜索/上架：用户明确说不做**（不想弄 npm 包，只要在线更新）。所以 `package.json` 保持 `private: true`，
   不要擅自发布 npm 或提交市场；当前公开仓库只服务 GitHub Releases 与插件内在线更新。按需看 §9.4 了解原因。
 - [ ] 可能顺手：README 中历史版本示例/过时文案已随本文件更新到 1.3.2；以后改功能记得同步它。
@@ -120,6 +124,7 @@
 | 2026-12-31 | 修复 DSH 0.4 兼容：`connection.requestRejection` 已移除导致 `/quota/*` 抛错、HTTP 400；改为旧版存在时才调用，DSH 0.4 由 WebServer 默认 `auth: 'required'` 校验；版本升 v1.3.1 并发布 | `npm test` 新增：无 `requestRejection` 时 `/quota/state` 返回 200、`/quota/upgrade` 可达；旧版栅栏仍生效；匿名下载真实 v1.3.1 两包装进 1.3.0 临时目录均成功 | `fb01435` / tag `v1.3.1` / Actions #52921630381 | 用户重启 DSH 后重试在线更新 |
 | 2026-12-31 | v1.3.2：电脑在线更新移到标题栏最右并加确认；手机加确认视图 + 面板结果 callout；手机优先用 `pluginManager.installBundle` 安装校验过的 tgz，否则回退直接写文件（HMR 时用 `runExclusive`）；更新必需文件校验；新增 `PHONE-UPDATE-DEV.md` | `npm test` 新增确认/取消、管理器安装/失败、暂存持久化测试；匿名下载真实 v1.3.2 两包并做 1.3.1→1.3.2 临时目录安装通过；假管理器验证调用参数与暂存路径 | `194271e` / tag `v1.3.2` / Actions #52977114508 | 用户实测电脑 v1.3.1 → v1.3.2 在线更新；手机 AI 按文档测真机 |
 | 2026-12-31 | 新增 `PHONE-AI-CHECKLIST.md`（手机报错排查、手机文件选择导入、局域网自动发现+手机发起分享施工单）；未改运行时代码 | 文档自查；运行时代码沿用 v1.3.2 的 `npm test` 通过结果；真机待测 | 见 `git log -1`（docs commit） | 手机 AI 按清单执行；无法推送时把修改交回我们上传 |
+| 2027-01-01 | v1.4.0：电脑端局域网互传（分享时 UDP 应答、对方点「搜索附近」才探测、搜到后显式导入、可停止分享）+ 共享链接池页签（网址/备注/关联账号，无 Token）；抽出 `lib/lan.js`、`lib/links.js`；README/DEV 更新 | `npm test` 新增链接池与局域网发现共 40 项；路由级端到端：分享→搜索→导入、重复导入拒绝、`javascript:` 拦截、token 不暴露给浏览器 | tag `v1.4.0` | 手机 AI 合并后接手机端分享 UI；用户真机验证跨设备发现 |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。
@@ -135,7 +140,9 @@
 | `lib/wire.js` | OpenAI Chat Completions 投影：`repairToolPairing`、`toChatMessages`、`toToolDefs`、`mapUsage`、`finishReason`、`readChatStream`（SSE→StreamChunk，返回 summary）。 |
 | `lib/adapter.js` | `QuotaAdapter`：分组路由 ↔ 账号快照；条目 id 编解码；`stream()` 发真实 HTTP 请求。 |
 | `lib/models.js` | `applyModels` 注册适配器 + `follow()` 同步路由；`buildRoutesView` 给面板/HTTP 共享视图；`setDefault` 写 `agent-default-model`；`deps` 用 `ctx.get`；`trace` 写日志。 |
-| `lib/host.js` | 网页版 `apply(ctx)`：10 条 `/quota/*` 精确路由（含在线更新 `POST /quota/upgrade`）、分享用临时 HTTP 服务、额度探测（60s 缓存）。 |
+| `lib/host.js` | 网页版 `apply(ctx)`：`/quota/*` 精确路由（账号、模型、在线更新、分享/停止/附近搜索/导入、链接池）、分享用临时 HTTP 服务、额度探测（60s 缓存）。 |
+| `lib/lan.js` | 局域网互传：`startShareServer()` 临时文件服务、`startResponder()` 分享期间在 UDP `39876` 应答搜索、`discoverShares()` 点一次才发探测、`parseShareReply()` 校验（地址只取 UDP 源）。 |
+| `lib/links.js` | 共享链接池：`$DSH_HOME/quota-links.json` 的增删改查（最多 40 条），只收 http/https、只存网址+备注+可选账号 id，不含任何 Token。 |
 | `lib/native.js` | dsh-go 的 `apply(ctx)`：输入框 `strip('quota', ...)` + `panel('usage')`（只读 + `refreshAll` + `updatePlugin`）；`updateUi` 提供确认视图、后台更新和结果 callout，更新后 `refresh('usage')`。 |
 | `lib/panel.js` | dsh-go `panel('routes')` 视图与动作（`openAdd/openImport/openEdit/openModel/openEffort/closeTarget/add/edit/addModel/effort/group/use/drop/dropModel/listModels/exportModels/importModels`）。 |
 | `lib/update.js` | 在线更新：`platformOf(ctx)` 判断 dsh-go/desktop；`downloadUpdate()` 下载校验；`installDownloadedUpdate()` 直接覆盖（备份/重启）；`installWithPluginManager()` 优先交给 DSH 插件管理器；`onlineUpdate()` 是前两步的组合。 |
@@ -239,11 +246,19 @@
   选文件（文件名不限），读文本→解析→POST。
 - 默认目录（`lib/store.js:EXPORT_DIRS`）：`/sdcard/Download/DSH-Go`、`/storage/emulated/0/Download/DSH-Go`、
   `/sdcard/Download`、`/storage/emulated/0/Download`、`$DSH_HOME/exports`。
-- `POST /quota/share`（网页）：`readAccounts()` → `packAccounts` → `startShareServer` 起一次性 Node `http.createServer`，
-  监听 `0.0.0.0:0`；返回 `{url, urls[], port, token, expiresAt, maxHits, name, lan:{bound,engineLoopback,candidates,reason}}`。
+- `POST /quota/share`（网页）：`readAccounts()` → `packAccounts` → `lib/lan.js:startShareServer()` 起临时 Node
+  `http.createServer`，监听 `0.0.0.0:0`；返回 `{url, urls[], port, expiresAt, secondsLeft, count, discoverable, lan[]}`。
   下载地址 `http://<lan ip>:<随机端口>/<token>`，Content-Disposition attachment，按随机 token 认路（其它 404），
-  超时 15min 或 5 次后关闭；`shareLives` 在插件 `ctx.effect` cleanup 中全部关闭。**不要改回用引擎自己的端口**：
-  引擎默认只绑 `127.0.0.1`，手机连不上，之前的实现因此失败过。
+  超时 15min 或 5 次后关闭。**不要改回用引擎自己的端口**：引擎默认只绑 `127.0.0.1`，别的设备连不上。
+- 分享期间才 `startResponder()` 在 UDP `39876` 应答搜索；`POST /quota/share/stop` 关端口+停应答。
+  不要改成常驻广播/轮询：用户要的是「双方都需要时才动」，即别人点「搜索附近」才探测一次。
+- `GET /quota/nearby`：`discoverShares()` 发一次探测（各网卡子网广播 + 255.255.255.255），
+  只把 `id/device/platform/count/address/secondsLeft` 给浏览器；完整下载地址（含 token）留在主机 `nearby` Map 里。
+  自己正在分享时返回 409 `sharing`。
+- `POST /quota/nearby/import`：按 id 找到主机内存里的地址 → `fetch(redirect:'error')` → 解析 → `importAccounts`；
+  导入后删除该 id（同一条分享不能重复导入）。
+- `lib/links.js` 的链接池只存网址/备注/账号 id；`POST /quota/links` 的 `action` 是 `add/update/remove/move`，
+  `normalizeLinkUrl()` 只放行 http/https（挡 `javascript:`/`data:`）。
 - 手机：`native.js` 的导出写下载目录并提示路径；导入支持默认目录 + 面板"从文件导入（可填路径）"表单填 `data.path`。
 - 前端/后端交互都走 `/quota/*`。**不要无条件调用 `ctx.connection.requestRejection(req)`**：DSH 0.4 已移除它，
   调用会抛 `requestRejection is not a function`，WebServer 会把 handler 异常统一答成 HTTP 400。`host.js:rejected()`
@@ -252,7 +267,8 @@
 ### 5.6 界面槽位
 
 - 网页 `client.js`：`conversation.input.dock` id `quota-strip`（`QuotaDock`，输入框上方居中条），`main` key `quota`
-  （`QuotaPanel`：页签 `quota` 账号只读、`routes` 模型分组），`sidebar.panellist` id `quota`（图标）。`DICTS` 中英键必须一一对应。
+  （`QuotaPanel`：页签 `quota` 账号、`routes` 模型分组、`links` 共享链接），`sidebar.panellist` id `quota`（图标）。
+  `DICTS` 中英键必须一一对应。链接编辑表单必须是独立组件 `LinkForm`（在普通函数里调 `useState` 会破坏 hook 顺序）。
 - dsh-go：`package.json.dshGo.contributes.composer.strip[0]` id `quota` → panel `usage`；panels `usage` / `routes`。
   `lib/native.js:apply` 用 `ctx.dshGo.strip('quota', ...)` 和 `.panel('usage', {...})`；`lib/panel.js:panel` 用 `.panel('routes', {...})`。
 - 两个面板标题都带 `v${VERSION}`。所有 `action.id` 必须在 `actions` 里有实现。

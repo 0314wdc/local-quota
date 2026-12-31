@@ -12,12 +12,16 @@ window.__ModuleLoader__.load({
     const SHARE_PATH = '/quota/share';
     const MODELS_PATH = '/quota/models';
     const LIST_PATH = '/quota/models-list';
+    const LINKS_PATH = '/quota/links';
+    const NEARBY_PATH = '/quota/nearby';
+    const NEARBY_IMPORT_PATH = '/quota/nearby/import';
+    const SHARE_STOP_PATH = '/quota/share/stop';
     const UPGRADE_PATH = '/quota/upgrade';
     /**
      * 打包时由构建脚本写死的版本号，和 package.json 的 version 一致。
      * 面板里显示它，用来确认手机/另一台电脑装的是哪一版。
      */
-    const PLUGIN_VERSION = '1.3.2';
+    const PLUGIN_VERSION = '1.4.0';
     const REFRESH_MS = 60_000;
     const EXPORT_FILE = 'quota-accounts.json';
 
@@ -60,6 +64,38 @@ window.__ModuleLoader__.load({
         approximate: 'site-wide allowance',
         tabQuota: 'Accounts',
         tabRoutes: 'Model groups',
+        links: 'Shared links',
+        linkAdd: 'Add link',
+        linkName: 'Name (blank = site host)',
+        linkUrl: 'Site URL',
+        linkNote: 'Note (optional)',
+        linkAccount: 'Related account (optional)',
+        linkNone: 'No related account',
+        linkEmpty: 'No saved link yet. Add the provider sites you keep forgetting.',
+        linkOpen: 'Open',
+        linkEdit: 'Edit',
+        linkSave: 'Save',
+        linkCancel: 'Cancel',
+        linkRemove: 'Remove',
+        linkDone: 'Saved',
+        linkRemoved: 'Link removed',
+        linkNoUrl: 'Enter a site URL first',
+        linkBadUrl: 'That does not look like an http(s) URL',
+        linkMax: 'Link list is full ({max})',
+        nearby: 'Nearby share',
+        nearbySearch: 'Search nearby',
+        nearbySearching: 'Searching…',
+        nearbyNone: 'No one is sharing on this LAN right now.',
+        nearbyFound: 'Found {n} sharing device(s)',
+        nearbyImport: 'Import',
+        nearbyImporting: 'Importing…',
+        nearbyImported: 'Imported {n} from {device}',
+        nearbyStale: 'That share is gone. Search again.',
+        nearbySharing: 'You are sharing right now — stop it before searching.',
+        shareStop: 'Stop sharing',
+        shareStopped: 'Sharing stopped',
+        shareDiscoverable: 'Other devices on this LAN can find this when they search.',
+        shareNotDiscoverable: 'Link works, but auto-discovery did not start (UDP busy or blocked).',
         routes: 'Picker groups',
         routeEmpty: 'No account yet. Add one below: one token plus one model id is enough, and it shows up in the model picker right away.',
         routeAddAccount: 'Add account',
@@ -181,6 +217,38 @@ window.__ModuleLoader__.load({
         approximate: '站点总额度',
         tabQuota: '账号',
         tabRoutes: '模型分组',
+        links: '共享链接',
+        linkAdd: '添加链接',
+        linkName: '名称（留空用网站域名）',
+        linkUrl: '网站地址',
+        linkNote: '备注（可选）',
+        linkAccount: '关联账号（可选）',
+        linkNone: '不关联账号',
+        linkEmpty: '还没有链接。把常忘的供应商网站加进来。',
+        linkOpen: '打开',
+        linkEdit: '编辑',
+        linkSave: '保存',
+        linkCancel: '取消',
+        linkRemove: '删除',
+        linkDone: '已保存',
+        linkRemoved: '已删除链接',
+        linkNoUrl: '先填网站地址',
+        linkBadUrl: '要 http(s) 开头的网址',
+        linkMax: '链接已达上限（{max} 条）',
+        nearby: '附近分享',
+        nearbySearch: '搜索附近',
+        nearbySearching: '正在搜索…',
+        nearbyNone: '这个局域网现在没有设备在分享。',
+        nearbyFound: '发现 {n} 台在分享',
+        nearbyImport: '导入',
+        nearbyImporting: '正在导入…',
+        nearbyImported: '已从 {device} 导入 {n} 个',
+        nearbyStale: '这条分享已失效，重新搜索一下。',
+        nearbySharing: '你正在分享，先停止分享再搜索。',
+        shareStop: '停止分享',
+        shareStopped: '已停止分享',
+        shareDiscoverable: '同一局域网的其他设备搜索时能找到这条分享。',
+        shareNotDiscoverable: '链接可用，但自动发现没起来（UDP 被占用或被拦）。',
         routes: '选择器分组',
         routeEmpty: '还没有账号。下面填一个 Token + 一个模型 ID 就够了，保存后立刻出现在模型选择器里。',
         routeAddAccount: '添加账号',
@@ -581,6 +649,10 @@ window.__ModuleLoader__.load({
       const data = state.data;
       const [busy, setBusy] = React.useState(false);
       const [note, setNote] = React.useState(undefined);
+      const [sharing, setSharing] = React.useState(undefined);
+      const [peers, setPeers] = React.useState(undefined);
+      const [searching, setSearching] = React.useState(false);
+      const [importing, setImporting] = React.useState('');
       const rows = data !== undefined && Array.isArray(data.accounts) ? data.accounts : [];
 
       /** Post one management action and refresh the shared snapshot from the reply. */
@@ -764,16 +836,112 @@ window.__ModuleLoader__.load({
             return;
           }
           const detail = `${url}${urls.length > 1 ? `  (${urls.length} ${t('shareAlts')})` : ''} · ${minutes} ${t('shareMinutes')}`;
+          setSharing({
+            url,
+            expiresAt: payload.expiresAt,
+            discoverable: payload.discoverable === true,
+          });
+          setPeers(undefined);
           try {
             await navigator.clipboard?.writeText?.(url);
-            setNote({ tone: 'good', text: `${t('shareReady')} ${detail} · ${t('copied')}` });
+            setNote({
+              tone: 'good',
+              text: `${t('shareReady')} ${detail} · ${t('copied')} · ${t(payload.discoverable === true ? 'shareDiscoverable' : 'shareNotDiscoverable')}`,
+            });
           } catch {
-            setNote({ tone: 'good', text: `${t('shareReady')} ${detail}` });
+            setNote({
+              tone: 'good',
+              text: `${t('shareReady')} ${detail} · ${t(payload.discoverable === true ? 'shareDiscoverable' : 'shareNotDiscoverable')}`,
+            });
           }
         } catch (error) {
           setNote({ tone: 'bad', text: String(error?.message ?? error) });
         } finally {
           setBusy(false);
+        }
+      };
+
+      /** 停止分享：关端口、停 UDP 应答。 */
+      const doStopShare = async () => {
+        setBusy(true);
+        try {
+          const response = await fetch(SHARE_STOP_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: '{}',
+          }).catch(() => undefined);
+          if (response === undefined || !response.ok) {
+            setNote({ tone: 'bad', text: `http-${response?.status ?? 'network'}` });
+            return;
+          }
+          setSharing(undefined);
+          setNote({ tone: 'good', text: t('shareStopped') });
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      /** 搜索附近正在分享的设备：只有点了才发一次探测。 */
+      const doSearchNearby = async () => {
+        setSearching(true);
+        setNote(undefined);
+        try {
+          const response = await fetch(NEARBY_PATH, { headers: { accept: 'application/json' } });
+          const payload = await response.json().catch(() => undefined);
+          if (!response.ok || payload?.ok !== true) {
+            if (String(payload?.error ?? '') === 'sharing') {
+              setNote({ tone: 'warn', text: t('nearbySharing') });
+              return;
+            }
+            setNote({ tone: 'bad', text: errorText(t, String(payload?.error ?? `http-${response.status}`)) });
+            return;
+          }
+          const list = Array.isArray(payload.peers) ? payload.peers : [];
+          setPeers(list);
+          setNote({
+            tone: list.length === 0 ? 'info' : 'good',
+            text: list.length === 0 ? t('nearbyNone') : t('nearbyFound', { n: list.length }),
+          });
+        } catch (error) {
+          setNote({ tone: 'bad', text: String(error?.message ?? error) });
+        } finally {
+          setSearching(false);
+        }
+      };
+
+      /** 从发现的设备导入：主机自己下载，浏览器不接触 token。 */
+      const doImportNearby = async (peer) => {
+        setImporting(peer.id);
+        setNote(undefined);
+        try {
+          const response = await fetch(NEARBY_IMPORT_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ id: peer.id }),
+          });
+          const payload = await response.json().catch(() => undefined);
+          if (!response.ok || payload?.ok !== true) {
+            const code = String(payload?.error ?? `http-${response.status}`);
+            if (code === 'stale') {
+              setNote({ tone: 'warn', text: t('nearbyStale') });
+              setPeers((current) => (current ?? []).filter((row) => row.id !== peer.id));
+              return;
+            }
+            setNote({ tone: 'bad', text: errorText(t, code) });
+            return;
+          }
+          store.set({ phase: 'ready', data: payload, error: undefined });
+          setNote({
+            tone: payload.added > 0 ? 'good' : 'info',
+            text: payload.added > 0
+              ? t('nearbyImported', { n: payload.added, device: peer.device || peer.address })
+              : t('importedNone'),
+          });
+          setPeers((current) => (current ?? []).filter((row) => row.id !== peer.id));
+        } catch (error) {
+          setNote({ tone: 'bad', text: String(error?.message ?? error) });
+        } finally {
+          setImporting('');
         }
       };
 
@@ -854,6 +1022,52 @@ window.__ModuleLoader__.load({
         style: { fontSize: '12px', lineHeight: 1.7, color: 'var(--dsw-alias-label-tertiary)' },
       }, t('goRoutes'));
 
+      /**
+       * 附近分享：分享方开着才做服务器；这边只有点「搜索附近」才探测一次。
+       * 没人在分享就是一句「没有发现」，不自动轮询。
+       */
+      const nearbyBlock = h('div', {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          padding: '10px 12px',
+          borderRadius: '10px',
+          border: '1px solid var(--dsw-alias-border-l1)',
+          background: 'var(--dsw-alias-bg-layer-1)',
+        },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+        h('span', { style: { fontSize: '13px', fontWeight: 600 } }, t('nearby')),
+        h('span', { style: { marginLeft: 'auto', display: 'flex', gap: '6px' } },
+          Btn({
+            text: searching ? t('nearbySearching') : t('nearbySearch'),
+            onClick: doSearchNearby,
+            disabled: searching || busy,
+          }),
+          sharing !== undefined ? Btn({ text: t('shareStop'), onClick: doStopShare, disabled: busy }) : null)),
+      sharing !== undefined
+        ? h('div', { style: { fontSize: '12px', lineHeight: 1.6, color: TONE.good, wordBreak: 'break-all' } },
+            `${t('shareReady')} ${sharing.url} · ${t(sharing.discoverable ? 'shareDiscoverable' : 'shareNotDiscoverable')}`)
+        : null,
+      peers !== undefined && peers.length === 0
+        ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, t('nearbyNone'))
+        : null,
+      ...(peers ?? []).map((peer) => h('div', {
+        key: peer.id,
+        style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px' },
+      },
+      h('span', { style: { fontWeight: 600 } }, peer.device || peer.address),
+      h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } },
+        `${peer.address} · ${peer.count ?? 0} · ${Math.max(0, Math.round(Number(peer.secondsLeft ?? 0) / 60))} ${t('shareMinutes')}`),
+      h('span', { style: { marginLeft: 'auto' } },
+        Btn({
+          text: importing === peer.id ? t('nearbyImporting') : t('nearbyImport'),
+          strong: true,
+          disabled: importing !== '',
+          onClick: () => doImportNearby(peer),
+        })))));
+
       return h('div', {
         'data-plugin': 'quota-tab',
         style: { display: 'flex', flexDirection: 'column', gap: '8px' },
@@ -869,6 +1083,7 @@ window.__ModuleLoader__.load({
       note !== undefined && h('div', {
         style: { fontSize: '12px', color: note.tone === 'bad' ? TONE.bad : note.tone === 'good' ? TONE.good : note.tone === 'warn' ? TONE.warn : 'var(--dsw-alias-label-secondary)' },
       }, note.text),
+      nearbyBlock,
       hint);
     }
 
@@ -949,6 +1164,218 @@ window.__ModuleLoader__.load({
           whiteSpace: 'nowrap',
         },
       }, text);
+    }
+
+    /**
+     * 链接编辑表单：必须是独立组件，不能写成普通函数里调用 useState
+     * （那样每次父组件重渲染 hook 顺序都会变，React 会报错/白屏）。
+     */
+    function LinkForm({ t, form, accounts, busy, submitText, onSubmit, onCancel }) {
+      const [name, setName] = React.useState(form.name ?? '');
+      const [url, setUrl] = React.useState(form.url ?? '');
+      const [noteText, setNoteText] = React.useState(form.note ?? '');
+      const [accountId, setAccountId] = React.useState(form.accountId ?? '');
+      return h('div', {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+          padding: '10px 12px',
+          borderRadius: '10px',
+          border: '1px solid var(--dsw-alias-border-l1)',
+          background: 'var(--dsw-alias-bg-layer-2)',
+        },
+      },
+      TextField({ id: 'link-url', title: t('linkUrl'), hint: 'https://example.com', value: url, onChange: setUrl }),
+      TextField({ id: 'link-name', title: t('linkName'), hint: '', value: name, onChange: setName }),
+      TextField({ id: 'link-note', title: t('linkNote'), hint: '', value: noteText, onChange: setNoteText }),
+      h('label', { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 } },
+        h('span', { style: { fontSize: '12px', fontWeight: 500, color: 'var(--dsw-alias-label-secondary)' } }, t('linkAccount')),
+        h('select', {
+          value: accountId,
+          onChange: (event) => setAccountId(event.target.value),
+          style: {
+            height: '34px',
+            padding: '0 8px',
+            borderRadius: '8px',
+            border: '1px solid var(--dsw-alias-border-l1)',
+            background: 'var(--dsw-alias-bg-layer-1)',
+            color: 'var(--dsw-alias-label-primary)',
+            fontSize: '13px',
+            font: 'inherit',
+          },
+        },
+        h('option', { value: '' }, t('linkNone')),
+        ...accounts.map((a) => h('option', { key: a.id, value: a.id }, a.label)))),
+      h('div', { style: { display: 'flex', gap: '8px', paddingTop: '2px' } },
+        Btn({ text: submitText, strong: true, disabled: busy, onClick: () => onSubmit({ name, url, note: noteText, accountId }) }),
+        Btn({ text: t('linkCancel'), onClick: onCancel, disabled: busy })));
+    }
+
+    /**
+     * 共享链接池：常忘的供应商网站 + 备注 + 关联账号。
+     *
+     * 只是「书签」，不解密也不发送任何 Token；点「打开」在新标签页里打开网站，
+     * 由用户自己在那边登录。数据存在 $DSH_HOME/quota-links.json。
+     */
+    function LinksTab({ t }) {
+      const [rows, setRows] = React.useState([]);
+      const [max, setMax] = React.useState(40);
+      const [note, setNote] = React.useState(undefined);
+      const [draft, setDraft] = React.useState(undefined);
+      const [busy, setBusy] = React.useState(false);
+      const accounts = React.useMemo(() => {
+        const data = store.get().data;
+        return Array.isArray(data?.accounts) ? data.accounts : [];
+      }, []);
+
+      const load = async () => {
+        try {
+          const response = await fetch(LINKS_PATH, { headers: { accept: 'application/json' } });
+          const payload = await response.json().catch(() => undefined);
+          if (!response.ok || payload?.ok !== true) throw new Error(payload?.error ?? `http-${response.status}`);
+          setRows(Array.isArray(payload.links) ? payload.links : []);
+          setMax(Number.isFinite(payload.max) ? payload.max : 40);
+        } catch (error) {
+          setNote({ tone: 'bad', text: String(error?.message ?? error) });
+        }
+      };
+
+      React.useEffect(() => {
+        load();
+      }, []);
+
+      const send = async (body) => {
+        setBusy(true);
+        setNote(undefined);
+        try {
+          const response = await fetch(LINKS_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const payload = await response.json().catch(() => undefined);
+          if (!response.ok || payload?.ok !== true) {
+            const code = String(payload?.error ?? `http-${response.status}`);
+            if (code === '请填网址') setNote({ tone: 'bad', text: t('linkNoUrl') });
+            else if (/网址|http/i.test(code)) setNote({ tone: 'bad', text: t('linkBadUrl') });
+            else setNote({ tone: 'bad', text: code });
+            return false;
+          }
+          setRows(Array.isArray(payload.links) ? payload.links : []);
+          if (Number.isFinite(payload.max)) setMax(payload.max);
+          return true;
+        } catch (error) {
+          setNote({ tone: 'bad', text: String(error?.message ?? error) });
+          return false;
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const add = async (form) => {
+        const ok = await send({ action: 'add', ...form });
+        if (!ok) return;
+        setDraft(undefined);
+        setNote({ tone: 'good', text: t('linkDone') });
+      };
+
+      const save = async (form) => {
+        const ok = await send({ action: 'update', id: form.id, name: form.name, url: form.url, note: form.note, accountId: form.accountId });
+        if (!ok) return;
+        setDraft(undefined);
+        setNote({ tone: 'good', text: t('linkDone') });
+      };
+
+      const remove = async (id) => {
+        const ok = await send({ action: 'remove', id });
+        if (ok) setNote({ tone: 'good', text: t('linkRemoved') });
+      };
+
+      const openLink = (url) => {
+        // noopener：外面打开的页面拿不到这个窗口的引用。
+        window.open(url, '_blank', 'noopener,noreferrer');
+      };
+
+      const accountLabel = (accountId) => {
+        if (!accountId) return '';
+        const found = accounts.find((a) => a.id === accountId);
+        return found === undefined ? '' : found.label;
+      };
+
+      const rowView = (row) => {
+        if (draft?.id === row.id) {
+          return h('div', { key: row.id },
+            h(LinkForm, {
+              t,
+              form: row,
+              accounts,
+              busy,
+              submitText: t('linkSave'),
+              onSubmit: (form) => save({ ...form, id: row.id }),
+              onCancel: () => setDraft(undefined),
+            }));
+        }
+        const related = accountLabel(row.accountId);
+        return h('div', {
+          key: row.id,
+          style: {
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '10px',
+            padding: '10px 12px',
+            borderRadius: '10px',
+            border: '1px solid var(--dsw-alias-border-l1)',
+            background: 'var(--dsw-alias-bg-layer-1)',
+          },
+        },
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 } },
+          h('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px', minWidth: 0 } },
+            h('span', { style: { fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, row.name),
+            related === '' ? null : h('span', {
+              style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', whiteSpace: 'nowrap' },
+            }, related)),
+          h('span', {
+            style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+          }, row.url),
+          row.note === '' ? null : h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', lineHeight: 1.5 } }, row.note)),
+        h('div', { style: { display: 'flex', gap: '6px', flexShrink: 0 } },
+          Btn({ text: t('linkOpen'), strong: true, onClick: () => openLink(row.url) }),
+          Btn({ text: t('linkEdit'), onClick: () => setDraft(row), disabled: busy }),
+          Btn({ text: t('linkRemove'), onClick: () => remove(row.id), disabled: busy })));
+      };
+
+      const full = rows.length >= max;
+      return h('div', {
+        'data-plugin': 'quota-links',
+        style: { display: 'flex', flexDirection: 'column', gap: '10px' },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '2px' } },
+        h('span', { style: { fontSize: '13px', fontWeight: 600 } }, t('links')),
+        h('span', { style: { marginLeft: 'auto', fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, `${rows.length}/${max}`),
+        Btn({
+          text: t('linkAdd'),
+          strong: true,
+          disabled: busy || full || draft !== undefined,
+          onClick: () => setDraft({ id: '', name: '', url: '', note: '', accountId: '' }),
+        })),
+      draft !== undefined && draft.id === ''
+        ? h(LinkForm, {
+            t,
+            form: draft,
+            accounts,
+            busy,
+            submitText: t('linkAdd'),
+            onSubmit: add,
+            onCancel: () => setDraft(undefined),
+          })
+        : null,
+      rows.length === 0
+        ? h('div', { style: { fontSize: '13px', lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)' } }, t('linkEmpty'))
+        : rows.map(rowView),
+      note !== undefined && h('div', {
+        style: { fontSize: '12px', color: note.tone === 'bad' ? TONE.bad : note.tone === 'good' ? TONE.good : 'var(--dsw-alias-label-secondary)' },
+      }, note.text));
     }
 
     /** 编辑草稿的空值。 */
@@ -1562,12 +1989,13 @@ window.__ModuleLoader__.load({
         : null);
     }
 
-    /** 面板外壳：账号 / 模型路由两个标签页共用一块屏幕。 */
+    /** 面板外壳：账号 / 模型分组 / 共享链接三个标签页共用一块屏幕。 */
     function QuotaPanel({ t }) {
       const [tab, setTab] = React.useState('quota');
       const tabs = [
         ['quota', t('tabQuota')],
         ['routes', t('tabRoutes')],
+        ['links', t('links')],
       ];
       return h('div', {
         'data-plugin': 'quota-panel',
@@ -1606,7 +2034,7 @@ window.__ModuleLoader__.load({
         },
       }, text))),
       h(UpdateButton, { t }),
-      tab === 'quota' ? h(QuotaTab, { t }) : h(RoutesTab, { t }));
+      tab === 'quota' ? h(QuotaTab, { t }) : tab === 'routes' ? h(RoutesTab, { t }) : h(LinksTab, { t }));
     }
 
     /** Sidebar icon; the slot passes `size` and `active`. */
