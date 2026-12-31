@@ -13,7 +13,7 @@
  * 用法：npm test
  */
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -49,7 +49,16 @@ writeFileSync(join(home, 'quota-accounts.json'), JSON.stringify({
 
 const { readAccounts } = await import(new URL('../lib/store.js', import.meta.url).href)
 const { QuotaAdapter, buildSnapshot } = await import(new URL('../lib/adapter.js', import.meta.url).href)
-const { compareVersions, platformOf, selectPlatformAsset, onlineUpdate } = await import(new URL('../lib/update.js', import.meta.url).href)
+const {
+  compareVersions,
+  downloadUpdate,
+  installDownloadedUpdate,
+  installWithPluginManager,
+  onlineUpdate,
+  platformOf,
+  selectPlatformAsset,
+  stagePackage,
+} = await import(new URL('../lib/update.js', import.meta.url).href)
 
 /* ---------- 2. 适配器契约 ---------- */
 console.log('\n[2] 适配器契约')
@@ -69,15 +78,15 @@ ok(models.map((m) => m.name).join(',') === '账号1-model-a,账号2-model-a,账�
 
 /* ---------- 3. 在线更新契约 ---------- */
 console.log('\n[3] 在线更新')
-ok(compareVersions('1.4.0', '1.3.1') === 1, 'semver：1.4.0 > 1.3.1')
-ok(compareVersions('1.3.1', '1.3.1') === 0, 'semver：相等')
+ok(compareVersions('1.4.0', '1.3.2') === 1, 'semver：1.4.0 > 1.3.2')
+ok(compareVersions('1.3.2', '1.3.2') === 0, 'semver：相等')
 ok(platformOf({ get: (name) => (name === 'dshGo' ? {} : undefined) }) === 'dsh-go', '有 dshGo 服务 → 手机平台')
 ok(platformOf({ get: () => undefined }) === 'desktop', '没有 dshGo 服务 → 电脑平台')
 const manifest = {
-  name: 'local-quota', version: '1.3.1',
+  name: 'local-quota', version: '1.3.2',
   platforms: {
-    'dsh-go': { asset: 'local-quota-1.3.1.tgz', sha256: 'a'.repeat(64), format: 'npm-tarball' },
-    desktop: { asset: 'local-quota-1.3.1-desktop.zip', sha256: 'b'.repeat(64), format: 'zip', npmTarball: 'local-quota-1.3.1.tgz' },
+    'dsh-go': { asset: 'local-quota-1.3.2.tgz', sha256: 'a'.repeat(64), format: 'npm-tarball' },
+    desktop: { asset: 'local-quota-1.3.2-desktop.zip', sha256: 'b'.repeat(64), format: 'zip', npmTarball: 'local-quota-1.3.2.tgz' },
   },
 }
 ok(selectPlatformAsset(manifest, 'dsh-go').asset.endsWith('.tgz'), '手机选 tgz')
@@ -86,6 +95,35 @@ let refused = false
 try { selectPlatformAsset({ ...manifest, platforms: { ...manifest.platforms, desktop: { ...manifest.platforms.desktop, sha256: '' } } }, 'desktop') } catch { refused = true }
 ok(refused, 'manifest 缺 sha256 时拒绝安装')
 ok(typeof onlineUpdate === 'function', 'onlineUpdate 可用')
+ok(typeof downloadUpdate === 'function' && typeof installDownloadedUpdate === 'function', '下载与安装可以分开')
+ok(typeof stagePackage === 'function', '可把更新包暂存给插件管理器')
+
+let managerCall
+const fakeManager = {
+  async installBundle(archive, options) {
+    managerCall = { archive, options }
+    return { application: 'restart-required', version: '1.3.3' }
+  },
+}
+const managerResult = await installWithPluginManager(fakeManager, {
+  updated: true,
+  buffer: Buffer.from('fake-tarball'),
+  latest: '1.3.3',
+})
+ok(managerResult.method === 'plugin-manager', '优先走插件管理器')
+ok(managerResult.application === 'restart-required', '插件管理器返回需重启')
+ok(managerCall?.options?.expected?.version === '1.3.3', '管理器收到期望版本')
+ok(existsSync(managerCall?.archive ?? ''), '暂存的 tgz 落在持久目录')
+ok(readFileSync(managerCall.archive, 'utf8') === 'fake-tarball', '暂存文件内容正确')
+let managerFailure = false
+try {
+  await installWithPluginManager({ async installBundle() { return { application: 'failed', error: { code: 'network' } } } }, {
+    updated: true,
+    buffer: Buffer.from('x'),
+    latest: '1.3.3',
+  })
+} catch { managerFailure = true }
+ok(managerFailure, '插件管理器失败会抛错')
 
 /* ---------- 4. 面板契约 ---------- */
 console.log('\n[4] dsh-go 面板')
@@ -152,6 +190,18 @@ for (const [id, def] of panels) {
   ok(orphans.length === 0, `${id}: 没有孤儿动作`, orphans.join(','))
   ok(!walked.pairs.has('collapsible>form'), `${id}: collapsible 里没有嵌套 form（手机上会显示不出来）`)
 }
+
+// 在线更新必须先进入确认视图，不能点一下就下载/覆盖；取消后回到原样。
+const usage = panels.get('usage')
+const promptResult = usage.actions.updatePlugin({}, { locale: 'zh' })
+ok(promptResult?.refresh === true && promptResult?.pending === undefined, '点「在线更新」先请求确认')
+const promptNodes = survey(usage.view({}, { locale: 'zh' })).nodes
+ok(promptNodes.some((node) => node.type === 'confirm' && node.id === 'updatePlugin'), '确认视图带确认/取消按钮')
+ok(!promptNodes.some((node) => node.type === 'actions' && node.items?.some((item) => item.action?.id === 'updatePlugin')), '确认期间不重复显示在线更新按钮')
+usage.actions.updatePlugin({}, { locale: 'zh', value: { confirmed: false } })
+const afterCancel = survey(usage.view({}, { locale: 'zh' })).nodes
+ok(!afterCancel.some((node) => node.type === 'confirm'), '取消后关闭确认')
+ok(afterCancel.some((node) => node.type === 'actions' && node.items?.some((item) => item.action?.id === 'updatePlugin')), '取消后恢复在线更新按钮')
 
 /* ---------- 5. 网页版路由与 DSH 0.4 兼容 ---------- */
 console.log('\n[5] 网页版路由兼容')

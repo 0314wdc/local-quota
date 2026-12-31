@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
      * 打包时由构建脚本写死的版本号，和 package.json 的 version 一致。
      * 面板里显示它，用来确认手机/另一台电脑装的是哪一版。
      */
-    const PLUGIN_VERSION = '1.3.1';
+    const PLUGIN_VERSION = '1.3.2';
     const REFRESH_MS = 60_000;
     const EXPORT_FILE = 'quota-accounts.json';
 
@@ -125,6 +125,7 @@ window.__ModuleLoader__.load({
         updateFailed: 'Update failed: {reason}',
         updateInstalled: 'Updated to v{version}. Restart DSH to apply.',
         updateUpToDate: 'Already up to date (v{version}).',
+        updateConfirm: 'Update the plugin to the latest version? Restart DSH after the update.',
         shareReady: 'LAN link ready:',
         shareNoUrl: 'No LAN address found — connect this machine to Wi-Fi or Ethernet first',
         shareAlts: 'other addresses available',
@@ -245,6 +246,7 @@ window.__ModuleLoader__.load({
         updateFailed: '更新失败：{reason}',
         updateInstalled: '已更新到 v{version}，重启 DSH 后生效。',
         updateUpToDate: '已是最新版本（v{version}）。',
+        updateConfirm: '确认在线更新到最新版本吗？更新完成后需要重启 DSH。',
         shareReady: '局域网链接已生成：',
         shareNoUrl: '没找到局域网地址——先把这台机器连上 Wi-Fi 或网线',
         shareAlts: '个备用地址',
@@ -1517,6 +1519,7 @@ window.__ModuleLoader__.load({
       const [note, setNote] = React.useState(undefined);
       const run = async () => {
         if (busy) return;
+        if (!window.confirm(t('updateConfirm'))) return;
         setBusy(true);
         setNote({ tone: 'info', text: t('updatingPlugin') });
         try {
@@ -1543,7 +1546,7 @@ window.__ModuleLoader__.load({
         }
       };
       return h('span', {
-        style: { display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0, marginRight: '4px' },
+        style: { display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0, marginLeft: 'auto' },
       },
       Btn({ text: busy ? t('updatingPlugin') : t('updateOnline'), onClick: run, disabled: busy }),
       note !== undefined
@@ -1586,7 +1589,6 @@ window.__ModuleLoader__.load({
         title: t('versionTip'),
         style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', marginRight: '8px', fontVariantNumeric: 'tabular-nums' },
       }, `v${PLUGIN_VERSION}`),
-      h(UpdateButton, { t }),
       ...tabs.map(([key, text]) => h('button', {
         key,
         type: 'button',
@@ -1603,6 +1605,7 @@ window.__ModuleLoader__.load({
           font: 'inherit',
         },
       }, text))),
+      h(UpdateButton, { t }),
       tab === 'quota' ? h(QuotaTab, { t }) : h(RoutesTab, { t }));
     }
 

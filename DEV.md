@@ -9,8 +9,8 @@
 | --- | --- |
 | 仓库 | `https://github.com/0314wdc/local-quota`（**公开**；仅用于 GitHub Releases 在线更新，未发布 npm、未上架插件市场） |
 | 默认分支 | `main` |
-| 当前发布版本 | **v1.3.1**（修复 DSH 0.4 网页路由兼容；tag `v1.3.1` → commit `fb01435`；Release id `505034234`，Actions #52921630381 success） |
-| Release 安装包 | 手机 `local-quota-1.3.1.tgz`；电脑 `local-quota-1.3.1-desktop.zip`；更新器用 `local-quota-1.3.1-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
+| 当前发布版本 | **v1.3.2**（更新确认、结果提示、手机优先插件管理器；tag `v1.3.2`） |
+| Release 安装包 | 手机 `local-quota-1.3.2.tgz`；电脑 `local-quota-1.3.2-desktop.zip`；更新器用 `local-quota-1.3.2-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
 | 本地开发目录 | 任意目录中的本仓库 clone（路径随机器；不要把真实路径写进公开文档） |
 | 测试命令 | `npm test`（离线冒烟，不联网） |
 | 发布构建命令 | `npm run release:assets -- --out dist`（手机 tgz + 电脑 zip + manifest + 发布说明） |
@@ -37,7 +37,7 @@
 - **明文 token**：账号文件、导出文件、局域网分享内容、`quota-accounts.json` 都是明文 token。
   代码里只在主机内使用；HTTP 响应只返回打码后的 `masked`。**不要把真实配置、日志、tarball 提交到 git。**
 - **版本号三处一致**：`package.json.version`、`lib/store.js` 的 `VERSION`、`client.js` 的 `PLUGIN_VERSION`。
-  面板标题会显示 `v<版本>`（网页 `余量 v1.3.1`，手机 `剩余额度 · v1.3.1` / `模型路由 · v1.3.1`）。
+  面板标题会显示 `v<版本>`（网页 `余量 v1.3.2`，手机 `剩余额度 · v1.3.2` / `模型路由 · v1.3.2`）。
 - **本机 DNS 特例**：开发机解析 `github.com` 会超时，但 `api.github.com` 正常。仓库本地配置了
   `http.curloptResolve`（2026-12-31 推到 `github.com:443:140.82.114.3`；可用 IP 会变，只在本仓库生效，不在提交里）。
   如果换机器 `git push` 超时，先用 `git ls-remote` 验证；必要时用 `curl --resolve` 试出可用 IP 后更新该本地配置，
@@ -79,10 +79,15 @@
 - [x] 修复 DSH 0.4 下网页版 `/quota/*` 全部 HTTP 400（v1.3.1）：DSH 0.4 移除了
   `ctx.connection.requestRejection`，旧代码直接调用会抛错，WebServer 把处理函数异常统一答 400。现在只在旧版
   存在该方法时调用；DSH 0.4 交给 WebServer 路由默认的 `auth: 'required'`。`npm test` 新增回归。
+- [x] v1.3.2 更新交互：电脑按钮移到标题栏最右侧并点击先确认；手机先显示确认视图，确认后才下载，
+  结果/失败写回手机面板 callout（不再受 60 秒 pending 窗口限制）；手机优先通过 DSH 插件管理器
+  安装校验过的 `.tgz`（管理器不可用或 HMR 的 `already-installed` 才回退直接写文件）。
+  真机仍未验证，排查步骤见 `PHONE-UPDATE-DEV.md`。
 
 ### 2.2 进行中
 
-- 无代码功能在做。v1.3.1 已修复 DSH 0.4 网页路由 400；等用户重启 DSH 后重试「在线更新」。
+- 无代码功能在做。v1.3.2 的电脑更新交互和手机更新路径待用户真机测试；手机原生面板
+  “插件已停用或找不到”是否因自我覆盖触发 HMR 仍待手机日志确认。
 
 ### 2.3 待做 / 待用户决定
 
@@ -92,9 +97,12 @@
   未入库）迁进 `tests/`；现在仓库内只有离线 `scripts/smoke.mjs`。
 - [ ] 真机 dsh-go 验证：上一台开发机没有 dshGo 桥接，手机端是用桩宿主验证的。下次改手机 UI 必须让用户
   在真机点一遍。
+- [ ] **手机端 v1.3.2 真机验证（优先）**：按 `PHONE-UPDATE-DEV.md` 测试确认/取消/结果提示、
+  插件管理器安装，以及更新后是否还出现「插件已停用或找不到」。重点收集 `pluginManager`/`hmr`
+  服务是否存在、`installBundle` 返回值和 App 重启后的状态。
 - [ ] **搜索/上架：用户明确说不做**（不想弄 npm 包，只要在线更新）。所以 `package.json` 保持 `private: true`，
   不要擅自发布 npm 或提交市场；当前公开仓库只服务 GitHub Releases 与插件内在线更新。按需看 §9.4 了解原因。
-- [ ] 可能顺手：README 中历史版本示例/过时文案已随本文件更新到 1.3.1；以后改功能记得同步它。
+- [ ] 可能顺手：README 中历史版本示例/过时文案已随本文件更新到 1.3.2；以后改功能记得同步它。
 
 ### 2.4 进度日志（每次接手都往下写一行）
 
@@ -105,6 +113,7 @@
 | 2026-12-31 | Release 页加平台说明并补 `local-quota-1.2.0-desktop.zip` + 平台 manifest；新增 `scripts/release.mjs`（生成手机 tgz、电脑 zip、manifest、发布说明）；workflow 改为用该脚本并上传三类资产；README/DEV 更新 | 本地 `node scripts/release.mjs --out …` 生成 4 个文件；zip 可正常解压；文件列表与 tgz 一致；`npm test` | 见 `git log -1`（CI/文档提交，运行时代码未变，版本仍 1.2.0） | 等用户决定是否公开仓库并发布 npm / 市场索引 |
 | 2026-12-31 | 实现 v1.3.0 在线更新（新 `lib/update.js`、`POST /quota/upgrade`、网页更新按钮、手机 usage 面板 `updatePlugin`）；公开仓库前清理文档与 git 历史中的个人路径/账号信息；`engines.dsh` 放宽；发布 v1.3.0 | mock GitHub API + 真实 release 资产验证手机 tgz 与电脑 zip 两条更新路径、sha 校验、备份、up-to-date；匿名下载真实 v1.3.0 两包并装进临时旧目录均成功；npm test | `1514bd6` / tag `v1.3.0` / Actions #52910459622 | 用户在真机点「在线更新」确认（首次需手动装 v1.3.0） |
 | 2026-12-31 | 修复 DSH 0.4 兼容：`connection.requestRejection` 已移除导致 `/quota/*` 抛错、HTTP 400；改为旧版存在时才调用，DSH 0.4 由 WebServer 默认 `auth: 'required'` 校验；版本升 v1.3.1 并发布 | `npm test` 新增：无 `requestRejection` 时 `/quota/state` 返回 200、`/quota/upgrade` 可达；旧版栅栏仍生效；匿名下载真实 v1.3.1 两包装进 1.3.0 临时目录均成功 | `fb01435` / tag `v1.3.1` / Actions #52921630381 | 用户重启 DSH 后重试在线更新 |
+| 2026-12-31 | v1.3.2：电脑在线更新移到标题栏最右并加确认；手机加确认视图 + 面板结果 callout；手机优先用 `pluginManager.installBundle` 安装校验过的 tgz，否则回退直接写文件（HMR 时用 `runExclusive`）；更新必需文件校验；新增 `PHONE-UPDATE-DEV.md` | `npm test` 新增确认/取消、管理器安装/失败、暂存持久化测试；电脑/手机上真实更新待验证 | tag `v1.3.2` | 用户实测电脑 v1.3.1 → v1.3.2 在线更新；手机 AI 按文档测真机 |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。
@@ -121,17 +130,18 @@
 | `lib/adapter.js` | `QuotaAdapter`：分组路由 ↔ 账号快照；条目 id 编解码；`stream()` 发真实 HTTP 请求。 |
 | `lib/models.js` | `applyModels` 注册适配器 + `follow()` 同步路由；`buildRoutesView` 给面板/HTTP 共享视图；`setDefault` 写 `agent-default-model`；`deps` 用 `ctx.get`；`trace` 写日志。 |
 | `lib/host.js` | 网页版 `apply(ctx)`：10 条 `/quota/*` 精确路由（含在线更新 `POST /quota/upgrade`）、分享用临时 HTTP 服务、额度探测（60s 缓存）。 |
-| `lib/native.js` | dsh-go 的 `apply(ctx)`：输入框 `strip('quota', ...)` + `panel('usage')`（只读 + `refreshAll` + `updatePlugin`）；构造余量载荷与只读视图。 |
+| `lib/native.js` | dsh-go 的 `apply(ctx)`：输入框 `strip('quota', ...)` + `panel('usage')`（只读 + `refreshAll` + `updatePlugin`）；`updateUi` 提供确认视图、后台更新和结果 callout，更新后 `refresh('usage')`。 |
 | `lib/panel.js` | dsh-go `panel('routes')` 视图与动作（`openAdd/openImport/openEdit/openModel/openEffort/closeTarget/add/edit/addModel/effort/group/use/drop/dropModel/listModels/exportModels/importModels`）。 |
-| `lib/update.js` | 在线更新：`platformOf(ctx)` 判断 dsh-go/desktop；GitHub Releases API → manifest → 平台资产 → sha256/版本校验 → 纯 Node 解 tgz/zip → 备份后覆盖插件目录，重启生效。 |
+| `lib/update.js` | 在线更新：`platformOf(ctx)` 判断 dsh-go/desktop；`downloadUpdate()` 下载校验；`installDownloadedUpdate()` 直接覆盖（备份/重启）；`installWithPluginManager()` 优先交给 DSH 插件管理器；`onlineUpdate()` 是前两步的组合。 |
 | `package.json` | 清单：`type: module`、dsh.client/dshGo.contributes、`files`、scripts。 |
 | `cordis.patch.yml` | 自动插入 bundle 的补丁（id/name `local-quota`）。 |
-| `scripts/smoke.mjs` | 离线冒烟：语法、适配器契约、在线更新平台/semver 规则、dsh-go 面板契约（`npm test`）。 |
+| `scripts/smoke.mjs` | 离线冒烟：语法、适配器契约、在线更新平台/semver 规则、插件管理器暂存/失败路径、手机确认/取消、dsh-go 面板和网页路由契约（`npm test`）。 |
 | `scripts/pack.mjs` | `npm pack` 到指定目录（`npm run pack:tgz -- --out dist`）。 |
 | `scripts/release.mjs` | 一次生成发布全部产物：`local-quota-<版本>.tgz`（手机 dsh-go 安装 tarball）、`local-quota-<版本>-desktop.zip`（电脑手动解压包，内置纯 Node ZIP 写入，不依赖系统 zip）、`local-quota-<版本>-manifest.json`（平台→资产映射+sha256）、`RELEASE_NOTES.md`。 |
 | `.github/workflows/release.yml` | push `v*` tag 时：`npm test` → `scripts/release.mjs` 生成 tgz/zip/manifest/说明 → 校验 → `softprops/action-gh-release` 上传三类资产并使用生成的 Release 说明。 |
 | `README.md` | 用户向：功能、安装、排错、HTTP/面板动作表。 |
 | `CONTRIBUTING.md` | 简短开发说明（与本文重叠，以本文为准）。 |
+| `PHONE-UPDATE-DEV.md` | 给手机 AI 的真机排查文档：DSH Go 原生 `not-found` 的含义、v1.3.2 更新路径、确认/结果测试步骤和需要回传的信息。 |
 
 ## 4. 数据模型与存储
 
@@ -240,23 +250,40 @@
   `lib/native.js:apply` 用 `ctx.dshGo.strip('quota', ...)` 和 `.panel('usage', {...})`；`lib/panel.js:panel` 用 `.panel('routes', {...})`。
 - 两个面板标题都带 `v${VERSION}`。所有 `action.id` 必须在 `actions` 里有实现。
 
-### 5.7 在线更新（v1.3.0）
+### 5.7 在线更新（v1.3.0 引入；v1.3.2 增加确认、结果提示和手机管理器路径）
 
 - 公开仓库后 `lib/update.js` 匿名访问 `https://api.github.com/repos/0314wdc/local-quota/releases/latest`；
   **不回退到 npm、不做搜索**（用户明确不发布 npm）。
-- 流程：Release tag → 下载 `*-manifest.json`（校验 `name` / `version`）→ 按平台取
+- `downloadUpdate()`：Release tag → 下载 `*-manifest.json`（校验 `name` / `version`）→ 按平台取
   `manifest.platforms['dsh-go']`（`.tgz`）或 `manifest.platforms.desktop`（`-desktop.zip`）→ 下载资产 → 校验字节数 +
-  sha256 → 纯 Node 解包（`extractTarGzEntries` / `extractZipEntries`，不依赖系统 tar/unzip）→ 校验 `package.json`
-  name/version 与必需文件 → 备份到 `$DSH_HOME/local-quota-backups/` → 覆盖插件目录 → 写
-  `$DSH_HOME/local-quota-last-update.json`。重启 App/DSH 后运行新代码。
-- 入口：网页 `POST /quota/upgrade`（平台由 `ctx.get('dshGo')` 判断，所以 dsh-go 的 Web 端也算手机；桌面没有该服务）；
-  手机「剩余额度」面板 `updatePlugin` 动作显式传 `platform:'dsh-go'`。两者都只调用 `onlineUpdate()`。
+  sha256 → 纯 Node 解包（`extractTarGzEntries` / `extractZipEntries`）→ 校验 `package.json` name/version 与必需文件
+  （v1.3.2 起还要求 `lib/native.js`、`lib/panel.js`、`lib/update.js` 等入口文件齐全）。
+- `installDownloadedUpdate(plan)`：备份到 `$DSH_HOME/local-quota-backups/` → 覆盖插件目录 →
+  写 `$DSH_HOME/local-quota-last-update.json`。电脑网页和手机回退路径用它。
+- **电脑网页**：标题栏最右侧「在线更新」→ `window.confirm` 确认 → `POST /quota/upgrade` →
+  `onlineUpdate()`；结果提示在按钮旁。v1.3.1 的流程基础上增加确认与位置调整，重启 DSH 后生效。
+- **手机**（`lib/native.js`）：
+  1. 第一次点「在线更新」只把 `updateUi.prompt=true`，视图出现 callout + `confirm`，**不开始下载**；
+  2. 只有 `event.value.confirmed === true` 才设置 busy、启动后台 `runUpdate()`，并返回一个
+     “正在检查更新”的 toast；取消只清状态；
+  3. `runUpdate()` 用 `downloadUpdate()` 下载/校验，不占用 native `pending`（协议最大只有 60 秒；
+     v1.3.1 的 `timeoutMs: 180000` 会被夹到 60 秒）；
+  4. 下载并校验成功后，**优先**调用 DSH 插件管理器：
+     `ctx.get('pluginManager').installBundle(暂存tgz, { enabled: true, saveExact: true, expected: {...} })`。
+     tgz 存到 `$DSH_HOME/local-quota-updates/local-quota-<版本>.tgz`，必须跨 App 重启保留（pnpm 的 file: 依赖）。
+     若管理器的错误信息含 `already-installed`（宿主有 HMR 时会拒绝安装到同名依赖），才回退
+     `installDownloadedUpdate()`；回退若存在 `ctx.get('hmr').runExclusive`，先把写文件包进去；
+  5. 结果/失败通过 `updateUi.notice` + `ctx.dshGo.refresh('usage')` 显示在面板 callout，
+     失败同时写 `ctx.logger.warn('local-quota: 在线更新失败 …')`。更新成后提示重启 App。
+- 手机管理器路径尚**未真机验证**；具体根因、可观测信号和测试步骤见 `PHONE-UPDATE-DEV.md`。
+  如果用户再次看到「插件已停用或找不到」，先按那个文档收集 `pluginManager`/`hmr` 是否存在、
+  `installBundle` 返回值和 App 重启后的状态，不要继续盲目直接覆盖文件。
 - 电脑也可以拿同一份 `.tgz` 更新，但桌面平台按 manifest 选择 `-desktop.zip`（两者代码完全相同，zip 根目录为
   `local-quota/`，tgz 根目录为 `package/`）。**绝不能让手机收到 zip**：manifest 校验失败就拒绝，不猜附件。
-- 更新时保留旧目录里不属于新包的文件（开发机 clone 的 `.git`、`DEV.md` 等不会被删）。备份不包含 `.git`/`node_modules`。
-- 更新后当前进程仍是旧模块（Node 模块缓存），所以 UI 提示「重启 DSH / 重启 App 后生效」。不要宣称无需重启。
+- 直接覆盖路径保留旧目录里不属于新包的文件（开发机 clone 的 `.git`、`DEV.md` 等不会被删）。备份不包含 `.git`/`node_modules`。
+- 直接覆盖后当前进程仍是旧模块（Node 模块缓存），所以 UI 提示「重启 DSH / 重启 App 后生效」。不要宣称无需重启。
 - DSH 0.4 的 `/quota/upgrade` 曾因上面的 `requestRejection` 兼容问题返回 400（v1.3.0）；v1.3.1 已修复。
-  DSH 0.4 下若所有 `/quota/*` 都显示 `http-400`，先手动升级到 v1.3.1，再使用在线更新。
+  DSH 0.4 下若所有 `/quota/*` 都显示 `http-400`，先手动升级到 v1.3.1 或更新版，再使用在线更新。
 
 ## 6. 契约与踩坑（改代码前必读）
 
@@ -292,14 +319,15 @@
   `openAdd/openImport/openEdit/openModel/openEffort/closeTarget` 改 `target` 并返回 `{refresh:true}`，
   `buildView/buildPanelView` 根据 `target` 在顶层插入唯一一个 `form`。表单提交后也可 `refresh:true`，或返回
   `pending` + `result`（手机端 `ctx.dshGo` 支持异步动作，见 `native.js` 的 `refreshAll`）。
-- 已验证节点类型（保持只在这些里面）：`stack,row,metric,emptyState,collapsible,keyValue,progress,form,textField,select,actions,action,text,callout`
-  （`callout` 只用于 panel 注册失败提示）。不要用 `row` 塞 `action`；动作用 `actions.items[].action`。
+- 已验证节点类型（保持只在这些里面）：`stack,row,metric,emptyState,collapsible,keyValue,progress,form,textField,select,actions,action,confirm,text,callout`
+  （`callout` 用于 panel 注册失败、在线更新确认和结果状态；`confirm` 只用于在线更新确认的顶层确认/取消）。
+  不要用 `row` 塞 `action`；动作用 `actions.items[].action`。
 - 绑定：`bind: 'data.xxx'` 且字段值可用 `{ $: 'data.a[i].title' }`；`option` 的 `value` 用普通字符串。
   下拉的 `value` 建议同时给；模型列表拉取后 `modelLists.get(base)` 变 `select`。
 - 手机端表单字段名规范化：`collectForm` 会把 key 小写去横线（`m.<uuid>.label` 的 uuid 横线被去掉），
   用 `matchAccountId` 还原。`flattenFields`/`field` 用于 panel（不规范化 UUID，但要兼容 `data.` 前缀、大小写）。
-- 区域：`usage` 面板只读，只有一个 `refreshAll` 按钮（`data` 推载荷，`view` 不引用未提供字段）；全部编辑/导入
-  在 `routes` 面板。别把编辑入口加回 `usage`，用户明确要求。
+- 区域：`usage` 面板只读，只有 `refreshAll` 和 `updatePlugin`（后者先进入确认视图，更新结果用 callout 显示；
+  `data` 推载荷，`view` 不引用未提供字段）；全部编辑/导入在 `routes` 面板。别把编辑入口加回 `usage`，用户明确要求。
 - 真机不能自动测：开发机没有 dshGo。用 `cua` 之类的桩宿主测完要告诉用户上真机验证。
 
 ### 6.4 Web 面板（`client.js`）
@@ -403,6 +431,7 @@ npm run release:assets -- --out dist  # 应生成 tgz、-desktop.zip、-manifest
   看下一行 `applyModels failed`。然后刷新 GUI（URL 可能每次重启变）→ 侧栏「余量」→ 两个页签、输入框上方余量条、模型选择器分组。
 - dsh-go：把 tgz 装到真机、重启 App；确认 `剩余额度 · vX.Y.Z` / `模型路由 · vX.Y.Z` 标题、折叠块能展开、`编辑`/`加模型`
   按钮弹出顶层表单（不应出现「这部分无法显示」）、`获取模型列表` 下拉、`局域网分享`（网页版）。
+- dsh-go 在线更新/原生界面问题：先按 `PHONE-UPDATE-DEV.md` 做真机测试，不要只在 `npm test` 通过后就宣称手机可用。
 - 不联网环境只跑 `npm test`；真实流式/额度依赖供应商网络，别在 CI 里做。
 
 ## 9. GitHub、安装与更新流程
@@ -412,16 +441,12 @@ npm run release:assets -- --out dist  # 应生成 tgz、-desktop.zip、-manifest
 - `origin = https://github.com/0314wdc/local-quota.git`（**公开**）；git 凭据由 **Git Credential Manager** 管理，
   账号 `0314wdc` 已存在本机 Windows 凭据管理器。换机器/掉登录：
   `git-credential-manager github login --browser`（或 `--device`），不要找用户要密码/验证码。
-- `git push` 成功后：`git status` 应显示 `main...origin/main` 同步。当前发布 `v1.3.1`：
-  tag `v1.3.1` → commit `fb01435` → Actions #52921630381 success；
+- `git push` 成功后：`git status` 应显示 `main...origin/main` 同步。当前发布 `v1.3.2`：
+  tag `v1.3.2`；准确 commit / Actions run / Release id / 资产大小与 sha256 在发布后记录到本节，或看 Release 页。
+- 上一版 `v1.3.1`：tag `v1.3.1` → commit `fb01435` → Actions #52921630381 success → Release id `505034234`；
   `local-quota-1.3.1.tgz` 79,474 bytes（sha256 `14916276ae8453dcbe56785ae1b959d709a73e1d3f35327599de15feb745dbfa`）、
-  `local-quota-1.3.1-desktop.zip` 91,704 bytes（sha256 `ad58b659db7d9fca0ac4f820dc9c6ce4e59a793d51d9967f41104d8f7d676985`）、
-  `local-quota-1.3.1-manifest.json` 929 bytes（sha256 `a6d23395e8d48744502086aa524a00db5fcf1d90750bf29b606ac98137b787e3`）；
-  Release id `505034234`。Release 页已手工补「本次修复（v1.3.1）」说明（`scripts/release.mjs` 负责生成基础说明）。
-- 上一版 `v1.3.0`（tag `v1.3.0` → commit `1514bd6`，Actions #52910459622，Release id `504962628`）：
-  `local-quota-1.3.0.tgz` 78,495 bytes（sha256 `c5ffd7797445d737620f32958ff5cbd1f5262a193d2de768507c737edfa8be04`）、
-  `local-quota-1.3.0-desktop.zip` 90,700 bytes（sha256 `43d6f19f88f15a560eeab4f1ad7d0f616466003ba9936f4dab03110aa432fbd2`）；
-  已知在 DSH 0.4 上所有 `/quota/*` 返回 HTTP 400，勿再作为最新版分发给 DSH 0.4 用户。
+  `local-quota-1.3.1-desktop.zip` 91,704 bytes（sha256 `ad58b659db7d9fca0ac4f820dc9c6ce4e59a793d51d9967f41104d8f7d676985`）。
+- 更早的 `v1.3.0` / `v1.2.0` 记录见 git 历史；DSH 0.4 不要安装 v1.3.0（网页 `/quota/*` 会 400）。
 - Release 说明由 `scripts/release.mjs` 自动生成。已用真实网络把 Release 的手机 tgz 与电脑 zip 各下载并装进
   临时旧目录验证（未入库的临时套件，不依赖它们做回归）。
 - **历史说明**：`v1.3.0` 是首个公开版本；为使公开仓库只包含干净历史，2026-12-31 用当前文件树新建了公开仓库，
@@ -440,9 +465,11 @@ npm run release:assets -- --out dist  # 应生成 tgz、-desktop.zip、-manifest
 - 账号迁移：网页版「局域网分享」或「导出」→ 另一台设备导入/选文件；手机默认下载目录 `/sdcard/Download/DSH-Go` 等，
   见 §5.5/README。导出文件是明文 token，别外传。
 
-### 9.3 在线更新（v1.3.0 引入；v1.3.1 修复 DSH 0.4 下的 400）
+### 9.3 在线更新（v1.3.0 引入；v1.3.2 确认 + 手机管理器路径）
 
 - 细节见 §5.7 / `lib/update.js`；入口网页 `POST /quota/upgrade`、手机 usage 面板 `updatePlugin`。
+- v1.3.2 起：网页先弹确认；手机先显示确认条并后台更新，结果写入面板 callout；手机优先
+  `pluginManager.installBundle`，避免直接覆盖活动插件目录。真机验证与排查见 `PHONE-UPDATE-DEV.md`。
 - 用户明确决定：**不发布 npm、不提交插件市场、不搜索**；仓库公开只为让插件匿名读取 GitHub Releases。
   `package.json` 保持 `"private": true`。不要擅自改为公开 npm 包或提交市场（会违背用户决定）。
 - 隐私：公开仓库在 2026-12-31 新建为干净历史，文档与 git 历史不含本地用户名/绝对路径/个人实测账号数据，

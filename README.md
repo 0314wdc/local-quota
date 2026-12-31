@@ -31,19 +31,25 @@
 
 ## 在线更新
 
-版本号旁边的「在线更新」按钮（手机在「剩余额度」面板底部）会公开访问本仓库的 GitHub Releases：
+电脑端在标题栏最右侧、手机在「剩余额度」面板底部有「在线更新」按钮，会公开访问本仓库的 GitHub Releases：
 
 1. 取最新 Release 与它的 `-manifest.json`；
 2. 按当前平台选包：**手机 dsh-go → `.tgz`，电脑 DeepSeek Harness → `-desktop.zip`**（不会混用）；
-3. 校验版本、字节数与 SHA-256，解包并覆盖插件文件；旧文件备份到 `$DSH_HOME/local-quota-backups/`；
-4. 提示「已更新到 vX.Y.Z，请重启 DSH / App 后生效」。
+3. 校验版本、字节数与 SHA-256；电脑端解包覆盖插件文件（旧文件备份在 `$DSH_HOME/local-quota-backups/`），
+   手机端优先交给 DSH 的插件管理器安装下载并校验过的 `.tgz`；
+4. **点一次只打开展示确认，不更新**；确认后才开始，面板会显示成功、已是最新或失败原因。
+   更新完成后请重启 DSH / App。
 
 只需要联网，不需要登录 GitHub，也不需要 npm。**第一次**装带更新器的版本仍需手动安装
 `local-quota-<版本>.tgz`（手机）或 `local-quota-<版本>-desktop.zip`（电脑），之后才能点在线更新。
 
 > **DSH 0.4 用户从 v1.3.0 升级到 v1.3.1**：v1.3.0 仍调用 DSH 0.4 已移除的 `connection.requestRejection`，
 > 会让网页版 `/quota/*`（包括额度读取和在线更新）全部报 HTTP 400。装的是 v1.3.0 时请先手动安装一次
-> `local-quota-1.3.1.tgz` 或 `local-quota-1.3.1-desktop.zip`；到 v1.3.1 后在线更新才恢复正常。
+> 当时最新版的 `local-quota-<版本>.tgz` 或 `local-quota-<版本>-desktop.zip`（至少 v1.3.1）；
+> 到 v1.3.1 及以上在线更新才恢复正常。
+
+手机真机上的原生面板/自我更新问题排查、接口和测试步骤见
+[PHONE-UPDATE-DEV.md](./PHONE-UPDATE-DEV.md)。
 
 ## 隐私
 
