@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "title": "余量",
+    "description": "在输入框上方和侧边栏面板里显示一个或多个 API 账号每天剩余的免费额度。"
+  },
+  "panel": "余量",
+  "strip": "余量",
+  "total": "合计剩余",
+  "accounts": "账号",
+  "empty": "还没有账号。在下面粘贴 API Token，就能读到每天剩余的免费额度。",
+  "add": "添加账号",
+  "name": "名称",
+  "nameHint": "可留空，例如「主号」",
+  "base": "接口地址",
+  "baseHint": "留空使用默认地址",
+  "token": "API Token",
+  "tokenHint": "只保存在主机上",
+  "refresh": "刷新",
+  "remove": "删除",
+  "saved": "已添加",
+  "removed": "已删除",
+  "adding": "正在读取额度…",
+  "used": "已用",
+  "left": "剩余",
+  "resets": "重置",
+  "never": "不重置",
+  "stale": "缓存",
+  "approximate": "站点总额度",
+  "errors": {
+    "network": "连不上这个接口。",
+    "token-invalid": "Token 无效。",
+    "token-format": "这不像一个 Token。",
+    "duplicate": "这个 Token 已经添加过了。",
+    "too-many": "账号数量已达上限。",
+    "body": "请求内容被拒绝。"
+  }
+}

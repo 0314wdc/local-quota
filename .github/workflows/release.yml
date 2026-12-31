@@ -1,0 +1,45 @@
+name: release
+
+# 打一个 tag（例如 v1.2.1）就自动构建手机/电脑两种包并挂到 GitHub Release。
+# 发布说明由 scripts/release.mjs 生成：明确手机用 .tgz、电脑用 -desktop.zip，
+# 同时输出平台清单，供以后的更新器按平台选包，避免给手机下发电脑包。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 离线冒烟测试
+        run: npm test
+
+      - name: 构建手机 tgz、电脑 zip、平台清单和发布说明
+        run: npm run release:assets -- --out dist
+
+      - name: 检查包内容
+        run: |
+          ls -lh dist
+          tar -tzf dist/local-quota-*.tgz
+          cat dist/RELEASE_NOTES.md
+          cat dist/local-quota-*-manifest.json
+
+      - name: 附到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: dist/RELEASE_NOTES.md
+          files: |
+            dist/local-quota-*.tgz
+            dist/local-quota-*-desktop.zip
+            dist/local-quota-*-manifest.json

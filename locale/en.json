@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "title": "Quota",
+    "description": "Shows the remaining daily allowance for one or more API accounts above the composer and in a sidebar panel."
+  },
+  "panel": "Quota",
+  "strip": "Left",
+  "total": "Total left",
+  "accounts": "Accounts",
+  "empty": "No account yet. Paste an API token below to read its daily allowance.",
+  "add": "Add account",
+  "name": "Name",
+  "nameHint": "Optional, e.g. main account",
+  "base": "Endpoint",
+  "baseHint": "Leave empty for the default",
+  "token": "API token",
+  "tokenHint": "Stored on the host only",
+  "refresh": "Refresh",
+  "remove": "Remove",
+  "saved": "Added",
+  "removed": "Removed",
+  "adding": "Reading quota…",
+  "used": "used",
+  "left": "left",
+  "resets": "resets",
+  "never": "never",
+  "stale": "cached",
+  "approximate": "site-wide allowance",
+  "errors": {
+    "network": "Cannot reach the endpoint.",
+    "token-invalid": "The token was refused.",
+    "token-format": "That does not look like a token.",
+    "duplicate": "This token is already added.",
+    "too-many": "Account limit reached.",
+    "body": "The request body was rejected."
+  }
+}
