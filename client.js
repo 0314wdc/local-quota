@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
      * 打包时由构建脚本写死的版本号，和 package.json 的 version 一致。
      * 面板里显示它，用来确认手机/另一台电脑装的是哪一版。
      */
-    const PLUGIN_VERSION = '1.3.0';
+    const PLUGIN_VERSION = '1.3.1';
     const REFRESH_MS = 60_000;
     const EXPORT_FILE = 'quota-accounts.json';
 

@@ -9,8 +9,8 @@
 | --- | --- |
 | 仓库 | `https://github.com/0314wdc/local-quota`（**公开**；仅用于 GitHub Releases 在线更新，未发布 npm、未上架插件市场） |
 | 默认分支 | `main` |
-| 当前发布版本 | **v1.3.0**（新增在线更新；tag `v1.3.0` → commit `1514bd6`；Release id `504962628`，Actions #52910459622 success） |
-| Release 安装包 | 手机 `local-quota-1.3.0.tgz`；电脑 `local-quota-1.3.0-desktop.zip`；更新器用 `local-quota-1.3.0-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
+| 当前发布版本 | **v1.3.1**（修复 DSH 0.4 网页路由兼容；tag `v1.3.1`） |
+| Release 安装包 | 手机 `local-quota-1.3.1.tgz`；电脑 `local-quota-1.3.1-desktop.zip`；更新器用 `local-quota-1.3.1-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
 | 本地开发目录 | 任意目录中的本仓库 clone（路径随机器；不要把真实路径写进公开文档） |
 | 测试命令 | `npm test`（离线冒烟，不联网） |
 | 发布构建命令 | `npm run release:assets -- --out dist`（手机 tgz + 电脑 zip + manifest + 发布说明） |
@@ -37,7 +37,7 @@
 - **明文 token**：账号文件、导出文件、局域网分享内容、`quota-accounts.json` 都是明文 token。
   代码里只在主机内使用；HTTP 响应只返回打码后的 `masked`。**不要把真实配置、日志、tarball 提交到 git。**
 - **版本号三处一致**：`package.json.version`、`lib/store.js` 的 `VERSION`、`client.js` 的 `PLUGIN_VERSION`。
-  面板标题会显示 `v<版本>`（网页 `余量 v1.3.0`，手机 `剩余额度 · v1.3.0` / `模型路由 · v1.3.0`）。
+  面板标题会显示 `v<版本>`（网页 `余量 v1.3.1`，手机 `剩余额度 · v1.3.1` / `模型路由 · v1.3.1`）。
 - **本机 DNS 特例**：开发机解析 `github.com` 会超时，但 `api.github.com` 正常。仓库本地配置了
   `http.curloptResolve`（2026-12-31 推到 `github.com:443:140.82.114.3`；可用 IP 会变，只在本仓库生效，不在提交里）。
   如果换机器 `git push` 超时，先用 `git ls-remote` 验证；必要时用 `curl --resolve` 试出可用 IP 后更新该本地配置，
@@ -76,10 +76,13 @@
   公开前已清除文档/历史中的个人用户名、本机绝对路径和实测账号数据；真实 Token 从未进入 git（`quota-accounts.json`
   被 `.gitignore` 排除）。`package.json` 仍是 `"private": true`，防止误发布 npm。
 - [x] 兼容范围 `engines.dsh` 放宽到 `>=0.2.1-rc.2 <0.5.0-0`（测试过的 DSH 到 0.4.0-rc.2；dsh-go 内置 0.3.0-rc.2）。
+- [x] 修复 DSH 0.4 下网页版 `/quota/*` 全部 HTTP 400（v1.3.1）：DSH 0.4 移除了
+  `ctx.connection.requestRejection`，旧代码直接调用会抛错，WebServer 把处理函数异常统一答 400。现在只在旧版
+  存在该方法时调用；DSH 0.4 交给 WebServer 路由默认的 `auth: 'required'`。`npm test` 新增回归。
 
 ### 2.2 进行中
 
-- 无代码功能在做。v1.3.0 的在线更新已实现，等用户真机点一次「在线更新」验证。
+- 无代码功能在做。v1.3.1 已修复 DSH 0.4 网页路由 400；等用户重启 DSH 后重试「在线更新」。
 
 ### 2.3 待做 / 待用户决定
 
@@ -91,7 +94,7 @@
   在真机点一遍。
 - [ ] **搜索/上架：用户明确说不做**（不想弄 npm 包，只要在线更新）。所以 `package.json` 保持 `private: true`，
   不要擅自发布 npm 或提交市场；当前公开仓库只服务 GitHub Releases 与插件内在线更新。按需看 §9.4 了解原因。
-- [ ] 可能顺手：README 中历史版本示例/过时文案已随本文件更新到 1.3.0；以后改功能记得同步它。
+- [ ] 可能顺手：README 中历史版本示例/过时文案已随本文件更新到 1.3.1；以后改功能记得同步它。
 
 ### 2.4 进度日志（每次接手都往下写一行）
 
@@ -101,6 +104,7 @@
 | 2026-12-31 | 创建私有 GitHub 仓库并推送 `main` + `v1.2.0`；Actions 跑通；Release 上传 tgz；修正仓库描述编码；新增本开发文档、修正 README 过时文案 | release 资产 SHA 与本地一致；`npm test` | 见 `git log -1`（docs-only commit，版本仍 1.2.0） | 等用户选多设备同步方案 / 是否公开仓库 |
 | 2026-12-31 | Release 页加平台说明并补 `local-quota-1.2.0-desktop.zip` + 平台 manifest；新增 `scripts/release.mjs`（生成手机 tgz、电脑 zip、manifest、发布说明）；workflow 改为用该脚本并上传三类资产；README/DEV 更新 | 本地 `node scripts/release.mjs --out …` 生成 4 个文件；zip 可正常解压；文件列表与 tgz 一致；`npm test` | 见 `git log -1`（CI/文档提交，运行时代码未变，版本仍 1.2.0） | 等用户决定是否公开仓库并发布 npm / 市场索引 |
 | 2026-12-31 | 实现 v1.3.0 在线更新（新 `lib/update.js`、`POST /quota/upgrade`、网页更新按钮、手机 usage 面板 `updatePlugin`）；公开仓库前清理文档与 git 历史中的个人路径/账号信息；`engines.dsh` 放宽；发布 v1.3.0 | mock GitHub API + 真实 release 资产验证手机 tgz 与电脑 zip 两条更新路径、sha 校验、备份、up-to-date；匿名下载真实 v1.3.0 两包并装进临时旧目录均成功；npm test | `1514bd6` / tag `v1.3.0` / Actions #52910459622 | 用户在真机点「在线更新」确认（首次需手动装 v1.3.0） |
+| 2026-12-31 | 修复 DSH 0.4 兼容：`connection.requestRejection` 已移除导致 `/quota/*` 抛错、HTTP 400；改为旧版存在时才调用，DSH 0.4 由 WebServer 默认 `auth: 'required'` 校验；版本升 v1.3.1 | `npm test` 新增：无 `requestRejection` 时 `/quota/state` 返回 200、`/quota/upgrade` 可达；旧版栅栏仍生效 | tag `v1.3.1` | 用户重启 DSH 后重试在线更新 |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。
@@ -224,7 +228,9 @@
   超时 15min 或 5 次后关闭；`shareLives` 在插件 `ctx.effect` cleanup 中全部关闭。**不要改回用引擎自己的端口**：
   引擎默认只绑 `127.0.0.1`，手机连不上，之前的实现因此失败过。
 - 手机：`native.js` 的导出写下载目录并提示路径；导入支持默认目录 + 面板"从文件导入（可填路径）"表单填 `data.path`。
-- 前端/后端交互都走 `/quota/*`，web 路由用 `ctx.connection.requestRejection(req)` 做浏览器信任栅栏（见 host.js 各 handler）。
+- 前端/后端交互都走 `/quota/*`。**不要无条件调用 `ctx.connection.requestRejection(req)`**：DSH 0.4 已移除它，
+  调用会抛 `requestRejection is not a function`，WebServer 会把 handler 异常统一答成 HTTP 400。`host.js:rejected()`
+  现在仅在旧版存在该方法时使用；DSH 0.4 的信任校验由 WebServer 路由默认 `auth: 'required'` 完成。
 
 ### 5.6 界面槽位
 
@@ -249,6 +255,8 @@
   `local-quota/`，tgz 根目录为 `package/`）。**绝不能让手机收到 zip**：manifest 校验失败就拒绝，不猜附件。
 - 更新时保留旧目录里不属于新包的文件（开发机 clone 的 `.git`、`DEV.md` 等不会被删）。备份不包含 `.git`/`node_modules`。
 - 更新后当前进程仍是旧模块（Node 模块缓存），所以 UI 提示「重启 DSH / 重启 App 后生效」。不要宣称无需重启。
+- DSH 0.4 的 `/quota/upgrade` 曾因上面的 `requestRejection` 兼容问题返回 400（v1.3.0）；v1.3.1 已修复。
+  DSH 0.4 下若所有 `/quota/*` 都显示 `http-400`，先手动升级到 v1.3.1，再使用在线更新。
 
 ## 6. 契约与踩坑（改代码前必读）
 
@@ -404,12 +412,13 @@ npm run release:assets -- --out dist  # 应生成 tgz、-desktop.zip、-manifest
 - `origin = https://github.com/0314wdc/local-quota.git`（**公开**）；git 凭据由 **Git Credential Manager** 管理，
   账号 `0314wdc` 已存在本机 Windows 凭据管理器。换机器/掉登录：
   `git-credential-manager github login --browser`（或 `--device`），不要找用户要密码/验证码。
-- `git push` 成功后：`git status` 应显示 `main...origin/main` 同步。当前发布 `v1.3.0`：
-  tag `v1.3.0` → commit `1514bd6` → Actions #52910459622 success；
+- `git push` 成功后：`git status` 应显示 `main...origin/main` 同步。当前发布 `v1.3.1`：
+  tag `v1.3.1`（修复 DSH 0.4 的 HTTP 400）；准确的文件大小、sha256、Actions run 和 Release id
+  在发布后记录到本节，或直接看 Release 页。
+- 上一版 `v1.3.0`（tag `v1.3.0` → commit `1514bd6`，Actions #52910459622，Release id `504962628`）：
   `local-quota-1.3.0.tgz` 78,495 bytes（sha256 `c5ffd7797445d737620f32958ff5cbd1f5262a193d2de768507c737edfa8be04`）、
-  `local-quota-1.3.0-desktop.zip` 90,700 bytes（sha256 `43d6f19f88f15a560eeab4f1ad7d0f616466003ba9936f4dab03110aa432fbd2`）、
-  `local-quota-1.3.0-manifest.json` 929 bytes（sha256 `b0840b29a41f4b0b1dbbb8515f78ec3c195865d5a3ca199fee276ffb8b7716c0`）；
-  Release id `504962628`，说明由 `scripts/release.mjs` 自动生成。
+  `local-quota-1.3.0-desktop.zip` 90,700 bytes（sha256 `43d6f19f88f15a560eeab4f1ad7d0f616466003ba9936f4dab03110aa432fbd2`）；
+  已知在 DSH 0.4 上所有 `/quota/*` 返回 HTTP 400，勿再作为最新版分发给 DSH 0.4 用户。
 - Release 说明由 `scripts/release.mjs` 自动生成。已用真实网络把 Release 的手机 tgz 与电脑 zip 各下载并装进
   临时旧目录验证（未入库的临时套件，不依赖它们做回归）。
 - **历史说明**：`v1.3.0` 是首个公开版本；为使公开仓库只包含干净历史，2026-12-31 用当前文件树新建了公开仓库，
@@ -428,13 +437,14 @@ npm run release:assets -- --out dist  # 应生成 tgz、-desktop.zip、-manifest
 - 账号迁移：网页版「局域网分享」或「导出」→ 另一台设备导入/选文件；手机默认下载目录 `/sdcard/Download/DSH-Go` 等，
   见 §5.5/README。导出文件是明文 token，别外传。
 
-### 9.3 在线更新（已实现，v1.3.0）
+### 9.3 在线更新（v1.3.0 引入；v1.3.1 修复 DSH 0.4 下的 400）
 
 - 细节见 §5.7 / `lib/update.js`；入口网页 `POST /quota/upgrade`、手机 usage 面板 `updatePlugin`。
 - 用户明确决定：**不发布 npm、不提交插件市场、不搜索**；仓库公开只为让插件匿名读取 GitHub Releases。
   `package.json` 保持 `"private": true`。不要擅自改为公开 npm 包或提交市场（会违背用户决定）。
-- 隐私：仓库在 2026-12-31 公开前，已从文档与 git 历史中清除本地用户名/绝对路径/个人实测账号数据，无真实 token 入库；
-  发布新版本时不要写本机路径、真实账号、真实接口统计。`quota-accounts.json` 在 `$DSH_HOME`，永远不进仓库。
+- 隐私：公开仓库在 2026-12-31 新建为干净历史，文档与 git 历史不含本地用户名/绝对路径/个人实测账号数据，
+  无真实 token 入库；旧历史只保留在私有归档，**必须保持私有**。发布新版本时不要写本机路径、真实账号、真实接口统计。
+  `quota-accounts.json` 在 `$DSH_HOME`，永远不进仓库。
 - 首次升级到带 updater 的版本仍需手动安装一次；之后才能点插件内「在线更新」（旧版没有更新代码）。
 - 服务器是公开仓库的 `api.github.com` 匿名访问，频率限制 60 次/小时/IP；失败要给出原因，不要静默。
 - 校验清单：`manifest.version == tag`、平台存在、sha256 长度正确、下载后 sha256 相同、包内 `package.json` name/version 正确、

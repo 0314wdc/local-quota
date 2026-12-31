@@ -1,12 +1,14 @@
 /**
  * 离线冒烟测试：不联网、不写真实 $DSH_HOME。
  *
- * 覆盖三件最容易回归的事：
+ * 覆盖四件最容易回归的事：
  *   1. 所有模块语法正确；
  *   2. QuotaAdapter 实现了引擎 LlmAdapter 声明的每一个方法
  *      （漏过 imageRequestPricing，导致模型切换时压缩上下文崩溃）；
  *   3. 两个 dsh-go 面板：动作都有实现、没有孤儿动作、collapsible 里不嵌套 form
  *      （手机上那样会显示「这部分无法显示」）。
+ *   4. 网页版路由：DSH 0.4 移除了 connection.requestRejection 后，/quota/* 不能抛错
+ *      （抛错会被 WebServer 统一处理成 HTTP 400，页面和在线更新一起失效）。
  *
  * 用法：npm test
  */
@@ -67,15 +69,15 @@ ok(models.map((m) => m.name).join(',') === '账号1-model-a,账号2-model-a,账�
 
 /* ---------- 3. 在线更新契约 ---------- */
 console.log('\n[3] 在线更新')
-ok(compareVersions('1.4.0', '1.3.0') === 1, 'semver：1.4.0 > 1.3.0')
-ok(compareVersions('1.3.0', '1.3.0') === 0, 'semver：相等')
+ok(compareVersions('1.4.0', '1.3.1') === 1, 'semver：1.4.0 > 1.3.1')
+ok(compareVersions('1.3.1', '1.3.1') === 0, 'semver：相等')
 ok(platformOf({ get: (name) => (name === 'dshGo' ? {} : undefined) }) === 'dsh-go', '有 dshGo 服务 → 手机平台')
 ok(platformOf({ get: () => undefined }) === 'desktop', '没有 dshGo 服务 → 电脑平台')
 const manifest = {
-  name: 'local-quota', version: '1.3.0',
+  name: 'local-quota', version: '1.3.1',
   platforms: {
-    'dsh-go': { asset: 'local-quota-1.3.0.tgz', sha256: 'a'.repeat(64), format: 'npm-tarball' },
-    desktop: { asset: 'local-quota-1.3.0-desktop.zip', sha256: 'b'.repeat(64), format: 'zip', npmTarball: 'local-quota-1.3.0.tgz' },
+    'dsh-go': { asset: 'local-quota-1.3.1.tgz', sha256: 'a'.repeat(64), format: 'npm-tarball' },
+    desktop: { asset: 'local-quota-1.3.1-desktop.zip', sha256: 'b'.repeat(64), format: 'zip', npmTarball: 'local-quota-1.3.1.tgz' },
   },
 }
 ok(selectPlatformAsset(manifest, 'dsh-go').asset.endsWith('.tgz'), '手机选 tgz')
@@ -88,6 +90,7 @@ ok(typeof onlineUpdate === 'function', 'onlineUpdate 可用')
 /* ---------- 4. 面板契约 ---------- */
 console.log('\n[4] dsh-go 面板')
 const panels = new Map()
+const routeHandlers = new Map()
 const services = {
   logger: { info() {}, warn() {}, error() {} },
   llm: { registerAdapter: (p) => ({ providers: [...p], replace() {} }) },
@@ -95,7 +98,10 @@ const services = {
   credentials: {},
   attachments: {},
   dshGo: { strip() {}, panel(id, def) { panels.set(id, def) } },
-  webServer: { register: () => () => {}, getOrigin: () => 'http://127.0.0.1:0' },
+  webServer: {
+    register: (def) => { routeHandlers.set(def.path, def.handler); return () => {} },
+    getOrigin: () => 'http://127.0.0.1:0',
+  },
   connection: { requestRejection: () => undefined },
 }
 const makeCtx = (declared) => new Proxy({
@@ -146,6 +152,46 @@ for (const [id, def] of panels) {
   ok(orphans.length === 0, `${id}: 没有孤儿动作`, orphans.join(','))
   ok(!walked.pairs.has('collapsible>form'), `${id}: collapsible 里没有嵌套 form（手机上会显示不出来）`)
 }
+
+/* ---------- 5. 网页版路由与 DSH 0.4 兼容 ---------- */
+console.log('\n[5] 网页版路由兼容')
+const fakeRes = () => ({
+  statusCode: 200,
+  headers: {},
+  setHeader(name, value) { this.headers[name] = value },
+  end(body) { this.body = String(body ?? '') },
+})
+const previousHome = process.env.DSH_HOME
+const previousConnection = services.connection
+services.connection = {} // DSH 0.4：没有 requestRejection
+process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'local-quota-host-'))
+
+const stateRes = fakeRes()
+try {
+  await routeHandlers.get('/quota/state')({ method: 'GET', url: '/quota/state' }, stateRes)
+  ok(stateRes.statusCode === 200, 'DSH 0.4 无 requestRejection 时 /quota/state 不抛错', `status=${stateRes.statusCode}`)
+} catch (error) {
+  ok(false, 'DSH 0.4 无 requestRejection 时 /quota/state 不抛错', String(error?.message ?? error))
+}
+
+const upgradeRes = fakeRes()
+try {
+  await routeHandlers.get('/quota/upgrade')({ method: 'GET', url: '/quota/upgrade' }, upgradeRes)
+  ok(upgradeRes.statusCode === 405, 'DSH 0.4 下 /quota/upgrade 路由可达（GET → 405）', `status=${upgradeRes.statusCode}`)
+} catch (error) {
+  ok(false, 'DSH 0.4 下 /quota/upgrade 路由可达', String(error?.message ?? error))
+}
+
+services.connection = { requestRejection: () => 403 }
+const oldFenceRes = fakeRes()
+try {
+  await routeHandlers.get('/quota/state')({ method: 'GET', url: '/quota/state' }, oldFenceRes)
+  ok(oldFenceRes.statusCode === 403, '旧版 DSH 有 requestRejection 时仍走旧栅栏')
+} catch (error) {
+  ok(false, '旧版 DSH 有 requestRejection 时仍走旧栅栏', String(error?.message ?? error))
+}
+services.connection = previousConnection
+process.env.DSH_HOME = previousHome
 
 console.log(`\n${failures === 0 ? '全部通过' : `${failures} 项失败`}`)
 process.exit(failures === 0 ? 0 : 1)

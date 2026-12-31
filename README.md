@@ -38,8 +38,12 @@
 3. 校验版本、字节数与 SHA-256，解包并覆盖插件文件；旧文件备份到 `$DSH_HOME/local-quota-backups/`；
 4. 提示「已更新到 vX.Y.Z，请重启 DSH / App 后生效」。
 
-只需要联网，不需要登录 GitHub，也不需要 npm。**第一次**装带更新器的 v1.3.0 仍需手动安装 `local-quota-1.3.0.tgz`（手机）
-或 `local-quota-1.3.0-desktop.zip`（电脑），之后才能点在线更新。
+只需要联网，不需要登录 GitHub，也不需要 npm。**第一次**装带更新器的版本仍需手动安装
+`local-quota-<版本>.tgz`（手机）或 `local-quota-<版本>-desktop.zip`（电脑），之后才能点在线更新。
+
+> **DSH 0.4 用户从 v1.3.0 升级到 v1.3.1**：v1.3.0 仍调用 DSH 0.4 已移除的 `connection.requestRejection`，
+> 会让网页版 `/quota/*`（包括额度读取和在线更新）全部报 HTTP 400。装的是 v1.3.0 时请先手动安装一次
+> `local-quota-1.3.1.tgz` 或 `local-quota-1.3.1-desktop.zip`；到 v1.3.1 后在线更新才恢复正常。
 
 ## 隐私
 
