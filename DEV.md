@@ -9,7 +9,7 @@
 | --- | --- |
 | 仓库 | `https://github.com/0314wdc/local-quota`（**公开**；仅用于 GitHub Releases 在线更新，未发布 npm、未上架插件市场） |
 | 默认分支 | `main` |
-| 当前发布版本 | **v1.3.1**（修复 DSH 0.4 网页路由兼容；tag `v1.3.1`） |
+| 当前发布版本 | **v1.3.1**（修复 DSH 0.4 网页路由兼容；tag `v1.3.1` → commit `fb01435`；Release id `505034234`，Actions #52921630381 success） |
 | Release 安装包 | 手机 `local-quota-1.3.1.tgz`；电脑 `local-quota-1.3.1-desktop.zip`；更新器用 `local-quota-1.3.1-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
 | 本地开发目录 | 任意目录中的本仓库 clone（路径随机器；不要把真实路径写进公开文档） |
 | 测试命令 | `npm test`（离线冒烟，不联网） |
@@ -104,7 +104,7 @@
 | 2026-12-31 | 创建私有 GitHub 仓库并推送 `main` + `v1.2.0`；Actions 跑通；Release 上传 tgz；修正仓库描述编码；新增本开发文档、修正 README 过时文案 | release 资产 SHA 与本地一致；`npm test` | 见 `git log -1`（docs-only commit，版本仍 1.2.0） | 等用户选多设备同步方案 / 是否公开仓库 |
 | 2026-12-31 | Release 页加平台说明并补 `local-quota-1.2.0-desktop.zip` + 平台 manifest；新增 `scripts/release.mjs`（生成手机 tgz、电脑 zip、manifest、发布说明）；workflow 改为用该脚本并上传三类资产；README/DEV 更新 | 本地 `node scripts/release.mjs --out …` 生成 4 个文件；zip 可正常解压；文件列表与 tgz 一致；`npm test` | 见 `git log -1`（CI/文档提交，运行时代码未变，版本仍 1.2.0） | 等用户决定是否公开仓库并发布 npm / 市场索引 |
 | 2026-12-31 | 实现 v1.3.0 在线更新（新 `lib/update.js`、`POST /quota/upgrade`、网页更新按钮、手机 usage 面板 `updatePlugin`）；公开仓库前清理文档与 git 历史中的个人路径/账号信息；`engines.dsh` 放宽；发布 v1.3.0 | mock GitHub API + 真实 release 资产验证手机 tgz 与电脑 zip 两条更新路径、sha 校验、备份、up-to-date；匿名下载真实 v1.3.0 两包并装进临时旧目录均成功；npm test | `1514bd6` / tag `v1.3.0` / Actions #52910459622 | 用户在真机点「在线更新」确认（首次需手动装 v1.3.0） |
-| 2026-12-31 | 修复 DSH 0.4 兼容：`connection.requestRejection` 已移除导致 `/quota/*` 抛错、HTTP 400；改为旧版存在时才调用，DSH 0.4 由 WebServer 默认 `auth: 'required'` 校验；版本升 v1.3.1 | `npm test` 新增：无 `requestRejection` 时 `/quota/state` 返回 200、`/quota/upgrade` 可达；旧版栅栏仍生效 | tag `v1.3.1` | 用户重启 DSH 后重试在线更新 |
+| 2026-12-31 | 修复 DSH 0.4 兼容：`connection.requestRejection` 已移除导致 `/quota/*` 抛错、HTTP 400；改为旧版存在时才调用，DSH 0.4 由 WebServer 默认 `auth: 'required'` 校验；版本升 v1.3.1 并发布 | `npm test` 新增：无 `requestRejection` 时 `/quota/state` 返回 200、`/quota/upgrade` 可达；旧版栅栏仍生效；匿名下载真实 v1.3.1 两包装进 1.3.0 临时目录均成功 | `fb01435` / tag `v1.3.1` / Actions #52921630381 | 用户重启 DSH 后重试在线更新 |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。
@@ -413,8 +413,11 @@ npm run release:assets -- --out dist  # 应生成 tgz、-desktop.zip、-manifest
   账号 `0314wdc` 已存在本机 Windows 凭据管理器。换机器/掉登录：
   `git-credential-manager github login --browser`（或 `--device`），不要找用户要密码/验证码。
 - `git push` 成功后：`git status` 应显示 `main...origin/main` 同步。当前发布 `v1.3.1`：
-  tag `v1.3.1`（修复 DSH 0.4 的 HTTP 400）；准确的文件大小、sha256、Actions run 和 Release id
-  在发布后记录到本节，或直接看 Release 页。
+  tag `v1.3.1` → commit `fb01435` → Actions #52921630381 success；
+  `local-quota-1.3.1.tgz` 79,474 bytes（sha256 `14916276ae8453dcbe56785ae1b959d709a73e1d3f35327599de15feb745dbfa`）、
+  `local-quota-1.3.1-desktop.zip` 91,704 bytes（sha256 `ad58b659db7d9fca0ac4f820dc9c6ce4e59a793d51d9967f41104d8f7d676985`）、
+  `local-quota-1.3.1-manifest.json` 929 bytes（sha256 `a6d23395e8d48744502086aa524a00db5fcf1d90750bf29b606ac98137b787e3`）；
+  Release id `505034234`。Release 页已手工补「本次修复（v1.3.1）」说明（`scripts/release.mjs` 负责生成基础说明）。
 - 上一版 `v1.3.0`（tag `v1.3.0` → commit `1514bd6`，Actions #52910459622，Release id `504962628`）：
   `local-quota-1.3.0.tgz` 78,495 bytes（sha256 `c5ffd7797445d737620f32958ff5cbd1f5262a193d2de768507c737edfa8be04`）、
   `local-quota-1.3.0-desktop.zip` 90,700 bytes（sha256 `43d6f19f88f15a560eeab4f1ad7d0f616466003ba9936f4dab03110aa432fbd2`）；
