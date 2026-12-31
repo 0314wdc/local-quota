@@ -49,7 +49,8 @@
 > 到 v1.3.1 及以上在线更新才恢复正常。
 
 手机真机上的原生面板/自我更新问题排查、接口和测试步骤见
-[PHONE-UPDATE-DEV.md](./PHONE-UPDATE-DEV.md)。
+[PHONE-UPDATE-DEV.md](./PHONE-UPDATE-DEV.md)。给手机 AI 的完整施工单（含排查、选文件导入、
+局域网自动发现/手机发起分享）见 [PHONE-AI-CHECKLIST.md](./PHONE-AI-CHECKLIST.md)。
 
 ## 隐私
 

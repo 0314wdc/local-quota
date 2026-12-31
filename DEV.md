@@ -101,6 +101,10 @@
 - [ ] **手机端 v1.3.2 真机验证（优先）**：按 `PHONE-UPDATE-DEV.md` 测试确认/取消/结果提示、
   插件管理器安装，以及更新后是否还出现「插件已停用或找不到」。重点收集 `pluginManager`/`hmr`
   服务是否存在、`installBundle` 返回值和 App 重启后的状态。
+- [ ] **手机导入自选文件**：DSH Go `files` 能力（NA v1.3）；需要 App/桥支持 `caps.features.files`。
+  设计与验收见 `PHONE-AI-CHECKLIST.md` §4。当前未实现，旧下载目录/手填路径导入保留。
+- [ ] **局域网分享自动发现 + 手机发起分享**：PC 与手机共用的分享服务器/UDP 发现协议、
+  自动发现并显式点选导入、手机发起/停止分享。设计与验收见 `PHONE-AI-CHECKLIST.md` §5。当前未实现。
 - [ ] **搜索/上架：用户明确说不做**（不想弄 npm 包，只要在线更新）。所以 `package.json` 保持 `private: true`，
   不要擅自发布 npm 或提交市场；当前公开仓库只服务 GitHub Releases 与插件内在线更新。按需看 §9.4 了解原因。
 - [ ] 可能顺手：README 中历史版本示例/过时文案已随本文件更新到 1.3.2；以后改功能记得同步它。
@@ -115,6 +119,7 @@
 | 2026-12-31 | 实现 v1.3.0 在线更新（新 `lib/update.js`、`POST /quota/upgrade`、网页更新按钮、手机 usage 面板 `updatePlugin`）；公开仓库前清理文档与 git 历史中的个人路径/账号信息；`engines.dsh` 放宽；发布 v1.3.0 | mock GitHub API + 真实 release 资产验证手机 tgz 与电脑 zip 两条更新路径、sha 校验、备份、up-to-date；匿名下载真实 v1.3.0 两包并装进临时旧目录均成功；npm test | `1514bd6` / tag `v1.3.0` / Actions #52910459622 | 用户在真机点「在线更新」确认（首次需手动装 v1.3.0） |
 | 2026-12-31 | 修复 DSH 0.4 兼容：`connection.requestRejection` 已移除导致 `/quota/*` 抛错、HTTP 400；改为旧版存在时才调用，DSH 0.4 由 WebServer 默认 `auth: 'required'` 校验；版本升 v1.3.1 并发布 | `npm test` 新增：无 `requestRejection` 时 `/quota/state` 返回 200、`/quota/upgrade` 可达；旧版栅栏仍生效；匿名下载真实 v1.3.1 两包装进 1.3.0 临时目录均成功 | `fb01435` / tag `v1.3.1` / Actions #52921630381 | 用户重启 DSH 后重试在线更新 |
 | 2026-12-31 | v1.3.2：电脑在线更新移到标题栏最右并加确认；手机加确认视图 + 面板结果 callout；手机优先用 `pluginManager.installBundle` 安装校验过的 tgz，否则回退直接写文件（HMR 时用 `runExclusive`）；更新必需文件校验；新增 `PHONE-UPDATE-DEV.md` | `npm test` 新增确认/取消、管理器安装/失败、暂存持久化测试；匿名下载真实 v1.3.2 两包并做 1.3.1→1.3.2 临时目录安装通过；假管理器验证调用参数与暂存路径 | `194271e` / tag `v1.3.2` / Actions #52977114508 | 用户实测电脑 v1.3.1 → v1.3.2 在线更新；手机 AI 按文档测真机 |
+| 2026-12-31 | 新增 `PHONE-AI-CHECKLIST.md`（手机报错排查、手机文件选择导入、局域网自动发现+手机发起分享施工单）；未改运行时代码 | 文档自查；运行时代码沿用 v1.3.2 的 `npm test` 通过结果；真机待测 | 见 `git log -1`（docs commit） | 手机 AI 按清单执行；无法推送时把修改交回我们上传 |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。
@@ -143,6 +148,7 @@
 | `README.md` | 用户向：功能、安装、排错、HTTP/面板动作表。 |
 | `CONTRIBUTING.md` | 简短开发说明（与本文重叠，以本文为准）。 |
 | `PHONE-UPDATE-DEV.md` | 给手机 AI 的真机排查文档：DSH Go 原生 `not-found` 的含义、v1.3.2 更新路径、确认/结果测试步骤和需要回传的信息。 |
+| `PHONE-AI-CHECKLIST.md` | 手机 AI 完整施工单：错误取证、更新/面板排查、手机文件选择导入（NA `files` 能力）、局域网 UDP 发现+手机发起分享、GitHub 上传/回传与验收标准。 |
 
 ## 4. 数据模型与存储
 
