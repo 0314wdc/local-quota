@@ -182,6 +182,8 @@ const dynamicForms = new Set([
   'edit', 'addModel', 'add', 'import', 'importModels', 'effort', 'closeTarget',
   'use', 'dropModel', 'pickImportFile', 'importPicked',
   'stopShare', 'copyShare', 'importNearby',
+  // 导入方式（比对/覆盖）只在下拉里出现
+  'setImportMode',
 ])
 for (const [id, def] of panels) {
   const view = def.view({}, { locale: 'zh' })

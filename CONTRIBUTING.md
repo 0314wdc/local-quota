@@ -1,4 +1,4 @@
-# local-quota-1.4.4
+# local-quota-1.4.5
 
 按账号读取供应商额度的 DSH 插件：官方 Harness 网页版 + dsh-go 手机原生界面，共用一份配置。
 
@@ -34,20 +34,20 @@ locale/             中英文案（与 client.js 内联词典保持一致）
 
 ### 手机（dsh-go）
 
-App 插件页 → 安装插件 → 选 `local-quota-1.4.4.tgz` → 重启 App。
+App 插件页 → 安装插件 → 选 `local-quota-1.4.5.tgz` → 重启 App。
 
 手工安装：
 
 ```sh
 mkdir -p "$DSH_HOME/dsh-go/plugins/local-quota"
-tar -xzf local-quota-1.4.4.tgz -C "$DSH_HOME/dsh-go/plugins/local-quota" --strip-components=1
+tar -xzf local-quota-1.4.5.tgz -C "$DSH_HOME/dsh-go/plugins/local-quota" --strip-components=1
 ```
 
 ### 电脑（Harness 网页版）
 
 ```sh
 cd "$DSH_HOME/profiles/<profile>"
-npm install /path/to/local-quota-1.4.4.tgz
+npm install /path/to/local-quota-1.4.5.tgz
 ```
 
 再把 `"local-quota"` 加进该 `package.json` 的 `dsh.profile.bundles`，重启引擎。
@@ -61,7 +61,7 @@ npm test          # 语法检查 + 冒烟（无网络）
 npm run pack:tgz  # 生成 local-quota-<version>.tgz
 ```
 
-改完插件源码要重启引擎才生效（`--host` 之类无关）。面板里的 `v1.4.4` 就是当前版本，
+改完插件源码要重启引擎才生效（`--host` 之类无关）。面板里的 `v1.4.5` 就是当前版本，
 用来确认设备上装的是哪一版。
 
 ## 排错

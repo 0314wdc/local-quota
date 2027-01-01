@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
      * 打包时由构建脚本写死的版本号，和 package.json 的 version 一致。
      * 面板里显示它，用来确认手机/另一台电脑装的是哪一版。
      */
-    const PLUGIN_VERSION = '1.4.4';
+    const PLUGIN_VERSION = '1.4.5';
     const REFRESH_MS = 60_000;
     const EXPORT_FILE = 'quota-accounts.json';
 
@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
         empty: 'No account yet. Paste an API token below to read its daily allowance.',
         add: 'Add account',
         name: 'Name',
-        nameHint: 'Optional, e.g. main account',
+        nameHint: 'Optional, e.g. 账号1',
         base: 'Endpoint',
         baseHint: 'Leave empty for the default',
         token: 'API token',
@@ -54,6 +54,14 @@ window.__ModuleLoader__.load({
         copied: 'copied',
         imported: 'Imported {n}',
         importedNone: 'Every account was already here.',
+        importReplaced: 'Replaced with {n} account(s) from the file.',
+        importMergedSome: 'Merged {n} account(s), skipped {skipped} already present.',
+        importedNoneSkipped: 'Nothing new; {n} account(s) already present.',
+        importMode: 'Import mode',
+        importMerge: 'Merge (keep local, add missing)',
+        importReplace: 'Replace (overwrite local accounts)',
+        importReplaceConfirm: 'Replace all {n} local accounts with this file?',
+        importReplaceWarn: 'Replace mode is on: picking a file will ask once more, then overwrite every local account.',
         noExport: 'No account to export yet.',
         noFile: 'No export file found. Put quota-accounts.json in Download/DSH-Go first.',
         badPack: 'That JSON does not look like an export.',
@@ -213,7 +221,7 @@ window.__ModuleLoader__.load({
         empty: '还没有账号。在下面粘贴 API Token，就能读到每天剩余的免费额度。',
         add: '添加账号',
         name: '名称',
-        nameHint: '可留空，例如「主号」',
+        nameHint: '可留空，例如 账号1',
         base: '接口地址',
         baseHint: '留空使用默认地址',
         token: 'API Token',
@@ -231,6 +239,14 @@ window.__ModuleLoader__.load({
         copied: '已复制',
         imported: '已导入 {n} 个',
         importedNone: '这些账号都已经在列表里了。',
+        importReplaced: '已用文件里的 {n} 个账号覆盖本机。',
+        importMergedSome: '已比对导入 {n} 个，跳过已存在的 {skipped} 个。',
+        importedNoneSkipped: '没有新账号；已存在的 {n} 个都保留了。',
+        importMode: '导入方式',
+        importMerge: '比对导入（保留本机，只补缺的）',
+        importReplace: '覆盖导入（替换本机全部账号）',
+        importReplaceConfirm: '确定用这个文件替换本机全部 {n} 个账号吗？',
+        importReplaceWarn: '当前是覆盖模式：选完文件还会再问一次，确认后本机账号会被文件里的替换。',
         noExport: '还没有账号可以导出。',
         noFile: '没找到导出文件。先把 quota-accounts.json 放进 Download/DSH-Go。',
         badPack: '这段 JSON 不像是导出包。',
@@ -462,6 +478,20 @@ window.__ModuleLoader__.load({
       const code = typeof quota.error === 'string' ? quota.error : '';
       if (code !== '') return false;
       return typeof quota.remaining === 'number' && Number.isFinite(quota.remaining);
+    }
+
+    /**
+     * 导入结果的统一说法。
+     * 比对：补了几个、跳过几个；覆盖：替换成几个。
+     */
+    function importSummary(t, payload) {
+      if (payload?.mode === 'replace') return t('importReplaced', { n: payload.total ?? payload.added ?? 0 });
+      if ((payload?.added ?? 0) > 0) {
+        return (payload?.skipped ?? 0) > 0
+          ? t('importMergedSome', { n: payload.added, skipped: payload.skipped })
+          : t('imported', { n: payload.added });
+      }
+      return t('importedNoneSkipped', { n: payload?.skipped ?? 0 });
     }
 
     /** Format a token count as K / M / B for a narrow strip. */
@@ -811,7 +841,35 @@ window.__ModuleLoader__.load({
       const [searching, setSearching] = React.useState(false);
       const [importing, setImporting] = React.useState('');
       const [lanOpen, setLanOpen] = React.useState(false);
+      /** 导入模式：默认比对（只补缺的），可切覆盖；覆盖前会再确认一次。 */
+      const [importMode, setImportMode] = React.useState('merge');
       const rows = data !== undefined && Array.isArray(data.accounts) ? data.accounts : [];
+      /**
+       * 分享状态以主机为准：每次打开弹窗都读一次，手机发起的分享在这里也能停。
+       * 之前只靠 doShare 的本地 state，一旦页面刷新/分享是别处发起的，就看不到「停止分享」。
+       */
+      const loadShares = async () => {
+        try {
+          const response = await fetch(SHARE_PATH, { headers: { accept: 'application/json' } });
+          const payload = await response.json().catch(() => undefined);
+          if (!response.ok || payload?.ok !== true) return;
+          const list = Array.isArray(payload.shares) ? payload.shares : [];
+          const mine = list.find((item) => item.platform === 'desktop') ?? list[0];
+          if (mine === undefined) {
+            setSharing(undefined);
+            return;
+          }
+          setSharing({
+            instance: mine.instance,
+            url: mine.url,
+            expiresAt: mine.expiresAt,
+            discoverable: mine.discoverable !== false,
+            platform: mine.platform,
+          });
+        } catch {
+          /* 读不到就保持现状，别把面板弄坏 */
+        }
+      };
       // 这一页（插件面板）按原样显示全部账号；隐藏没有余额的账号和「最多显示几个」
       // 只在输入框上方的控制台（QuotaDock）里生效。
 
@@ -899,21 +957,19 @@ window.__ModuleLoader__.load({
               if (Array.isArray(parsed?.accounts) || Array.isArray(parsed)) pack = parsed;
             }
           } catch {}
-          const response = await fetch(IMPORT_PATH, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify(pack === undefined ? {} : { pack }),
-          });
+              const response = await fetch(IMPORT_PATH, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', accept: 'application/json' },
+                // 默认比对（只补缺的）；覆盖需要用户在下拉里明确选中并二次确认。
+                body: JSON.stringify(pack === undefined ? { mode: importMode } : { pack, mode: importMode }),
+              });
           const payload = await response.json().catch(() => undefined);
           if (!response.ok || payload?.ok !== true) {
             setNote({ tone: 'bad', text: errorText(t, String(payload?.error ?? `http-${response.status}`)) });
             return;
           }
-          store.set({ phase: 'ready', data: payload, error: undefined });
-          setNote({
-            tone: 'good',
-            text: payload.added > 0 ? t('imported', { n: payload.added }) : t('importedNone'),
-          });
+              store.set({ phase: 'ready', data: payload, error: undefined });
+              setNote({ tone: 'good', text: importSummary(t, payload) });
         } catch (error) {
           setNote({ tone: 'bad', text: String(error?.message ?? error) });
         } finally {
@@ -930,6 +986,12 @@ window.__ModuleLoader__.load({
       const importFromFile = async (event) => {
         const file = event?.target?.files?.[0];
         if (file === undefined) return;
+        // 覆盖是破坏性的：先问一次，用户取消就什么都不做。
+        if (importMode === 'replace'
+          && !window.confirm(t('importReplaceConfirm', { n: rows.length }))) {
+          if (fileInput.current !== null && fileInput.current !== undefined) fileInput.current.value = '';
+          return;
+        }
         setBusy(true);
         setNote(undefined);
         try {
@@ -945,23 +1007,21 @@ window.__ModuleLoader__.load({
             setNote({ tone: 'bad', text: t('badFile') });
             return;
           }
-          const response = await fetch(IMPORT_PATH, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ pack }),
-          });
+              const response = await fetch(IMPORT_PATH, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', accept: 'application/json' },
+                body: JSON.stringify({ pack, mode: importMode }),
+              });
           const payload = await response.json().catch(() => undefined);
           if (!response.ok || payload?.ok !== true) {
             setNote({ tone: 'bad', text: errorText(t, String(payload?.error ?? `http-${response.status}`)) });
             return;
           }
           store.set({ phase: 'ready', data: payload, error: undefined });
-          setNote({
-            tone: payload.added > 0 ? 'good' : 'info',
-            text: payload.added > 0
-              ? `${t('imported', { n: payload.added })} · ${file.name}`
-              : `${t('importedNone')} · ${file.name}`,
-          });
+              setNote({
+                tone: payload.added > 0 || payload.mode === 'replace' ? 'good' : 'info',
+                text: `${importSummary(t, payload)} · ${file.name}`,
+              });
         } catch (error) {
           setNote({ tone: 'bad', text: String(error?.message ?? error) });
         } finally {
@@ -1024,6 +1084,7 @@ window.__ModuleLoader__.load({
       /** 停止分享：关端口、停 UDP 应答。 */
       const doStopShare = async () => {
         setBusy(true);
+        setNote(undefined);
         try {
           const response = await fetch(SHARE_STOP_PATH, {
             method: 'POST',
@@ -1036,6 +1097,8 @@ window.__ModuleLoader__.load({
           }
           setSharing(undefined);
           setNote({ tone: 'good', text: t('shareStopped') });
+          // 再和主机确认一次，避免 UI 和真实状态不一致。
+          await loadShares();
         } finally {
           setBusy(false);
         }
@@ -1153,7 +1216,12 @@ window.__ModuleLoader__.load({
       ...[
         ['refresh', refresh, state.phase === 'loading'],
         ['export', doExport, busy || rows.length === 0],
-        ['share', () => { setNote(undefined); setLanOpen(true); }, busy || rows.length === 0],
+        ['share', () => {
+          setNote(undefined);
+          setLanOpen(true);
+          // 打开时问一次主机：可能分享是手机发起的，或者上次页面刷新后还在分享。
+          loadShares();
+        }, busy || rows.length === 0],
         ['import', doImport, busy],
       ].map(([key, onClick, disabled]) => h('button', {
         key,
@@ -1181,6 +1249,32 @@ window.__ModuleLoader__.load({
         onChange: importFromFile,
       }),
       Btn({ text: t('pickFile'), onClick: () => fileInput.current?.click?.(), disabled: busy }));
+
+      /**
+       * 导入方式：默认「比对」（只补本机没有的账号，别的设备加过来最安全）。
+       * 选「覆盖」才会替换本机全部账号，并且选完文件还要点一次确认。
+       */
+      const importModeBar = h('label', {
+        style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' },
+      },
+      t('importMode'),
+      h('select', {
+        value: importMode,
+        onChange: (event) => setImportMode(event.target.value),
+        disabled: busy,
+        style: {
+          height: '26px',
+          padding: '0 6px',
+          borderRadius: '7px',
+          border: '1px solid var(--dsw-alias-border-l1)',
+          background: 'var(--dsw-alias-bg-layer-2)',
+          color: 'var(--dsw-alias-label-primary)',
+          fontSize: '12px',
+          font: 'inherit',
+        },
+      },
+      h('option', { value: 'merge' }, t('importMerge')),
+      h('option', { value: 'replace' }, t('importReplace'))));
 
       // 这一页只看额度：改配置、加账号、管模型都在「模型分组」页签。
       const hint = h('div', {
@@ -1273,6 +1367,10 @@ window.__ModuleLoader__.load({
       note !== undefined && h('div', {
         style: { fontSize: '12px', color: note.tone === 'bad' ? TONE.bad : note.tone === 'good' ? TONE.good : note.tone === 'warn' ? TONE.warn : 'var(--dsw-alias-label-secondary)' },
       }, note.text),
+      importModeBar,
+      importMode === 'replace'
+        ? h('div', { style: { fontSize: '12px', color: TONE.warn } }, t('importReplaceWarn'))
+        : null,
       shareDialog,
       hint);
     }

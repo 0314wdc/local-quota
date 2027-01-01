@@ -9,8 +9,8 @@
 | --- | --- |
 | 仓库 | `https://github.com/0314wdc/local-quota`（**公开**；仅用于 GitHub Releases 在线更新，未发布 npm、未上架插件市场） |
 | 默认分支 | `main` |
-| 当前发布版本 | **v1.4.4**（余额页恢复全量显示；过滤与显示上限只作用于输入框上方的控制台；tag `v1.4.4`） |
-| Release 安装包 | 手机 `local-quota-1.4.4.tgz`；电脑 `local-quota-1.4.4-desktop.zip`；更新器用 `local-quota-1.4.4-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
+| 当前发布版本 | **v1.4.5**（修手机端命名/未刷新、电脑端分享不能停；导入支持比对与覆盖；tag `v1.4.5`） |
+| Release 安装包 | 手机 `local-quota-1.4.5.tgz`；电脑 `local-quota-1.4.5-desktop.zip`；更新器用 `local-quota-1.4.5-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
 | 本地开发目录 | 任意目录中的本仓库 clone（路径随机器；不要把真实路径写进公开文档） |
 | 测试命令 | `npm test`（离线冒烟，不联网） |
 | 发布构建命令 | `npm run release:assets -- --out dist`（手机 tgz + 电脑 zip + manifest + 发布说明） |
@@ -37,7 +37,7 @@
 - **明文 token**：账号文件、导出文件、局域网分享内容、`quota-accounts.json` 都是明文 token。
   代码里只在主机内使用；HTTP 响应只返回打码后的 `masked`。**不要把真实配置、日志、tarball 提交到 git。**
 - **版本号三处一致**：`package.json.version`、`lib/store.js` 的 `VERSION`、`client.js` 的 `PLUGIN_VERSION`。
-面板标题会显示 `v<版本>`（网页 `余量 v1.4.4`，手机 `剩余额度 · v1.4.4` / `模型路由 · v1.4.4` / `局域网分享 · v1.4.4`）。
+面板标题会显示 `v<版本>`（网页 `余量 v1.4.5`，手机 `剩余额度 · v1.4.5` / `模型路由 · v1.4.5` / `局域网分享 · v1.4.5`）。
 - **本机 DNS 特例**：开发机解析 `github.com` 会超时，但 `api.github.com` 正常。仓库本地配置了
   `http.curloptResolve`（2026-12-31 推到 `github.com:443:140.82.114.3`；可用 IP 会变，只在本仓库生效，不在提交里）。
   如果换机器 `git push` 超时，先用 `git ls-remote` 验证；必要时用 `curl --resolve` 试出可用 IP 后更新该本地配置，
@@ -131,6 +131,8 @@
 | 2027-01-01 | v1.4.2：链接一条可关联多个账号（`accountIds`，旧 `accountId` 自动升级）；余额页紧凑化（查不到余额只显示「未查询到余额」，隐藏空字段；手机默认收起账号块）；编辑区可改接口地址与 Token（留空不改）；同一 base 多 Token 一次加多个账号（网页 textarea 一行一个 token，手机同样支持）+ 每个账号「复制」按钮只清 Token；分享/搜索收进弹窗（`Modal`）；手机 `panel.js` 同步这些改动 | `npm test` 全绿（链接多账号去重/清空、删除断言修正）；v1.4.2 路由级端到端：多 token 建 2 账号、改接口+token、不传 token 保持不变、链接多账号增删 | tag `v1.4.2` | 用户测电脑在线更新到 1.4.2；手机真机确认多 Token 与编辑 Token |
 
 | 2027-01-01 | v1.4.4：修正 v1.4.3 的误解 —— 插件面板（账号页/手机 usage）恢复列出**全部账号**；「隐藏查不到余额的账号」和「最多显示 N 个」只作用于**输入框上方的控制台**（网页 `QuotaDock` 带 ⚙ 设置；手机状态条只统计有余额账号并显示上限/剩余条数）| 新增 e2e：面板 3 个账号全在、数据模型无 hidden 字段、状态条只算有余额的 2 个且合计 220、上限设 1 时状态条只显示 1 个而面板仍 3 个；`npm test` 全绿 | tag `v1.4.4` | 用户在线更新到 1.4.4 后确认控制台 ⚙ 设置与面板全量显示 |
+
+| 2027-01-01 | v1.4.5：去掉「主号」示例文案（网页/locale 统一成「账号1」）；`POST/GET /quota/share` 可读当前分享，网页弹窗打开时 `loadShares()` 同步主机状态，`stopShare()` 广播变更，电脑端可停止手机发起的分享；手机 `search`/`startShare`/`stopShare` 显式 `ctx.dshGo.refresh('lan')`，解决搜索后不刷新；`store.importAccounts(pack, {mode})` 增加 `merge`（默认，按 token 去重只补缺）与 `replace`（覆盖，空包拒绝、报告 removed），`/quota/import`、`/quota/models import`、`/quota/nearby/import` 与手机面板都支持，覆盖前二次确认 | 新增 e2e：比对补 1 跳过 1、覆盖后只剩 1 且 removed=2、空包覆盖被拒、`GET /quota/share` 分享前后状态、导入路由 mode、无「主号」残留、手机刷新与网页 loadShares；`npm test` 全绿 | tag `v1.4.5` | 用户在线更新到 1.4.5，手机端确认搜索刷新与导入方式，电脑端确认能停止分享 |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。

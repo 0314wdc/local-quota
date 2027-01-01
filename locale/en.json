@@ -10,7 +10,7 @@
   "empty": "No account yet. Paste an API token below to read its daily allowance.",
   "add": "Add account",
   "name": "Name",
-  "nameHint": "Optional, e.g. main account",
+  "nameHint": "Optional, e.g. 账号1",
   "base": "Endpoint",
   "baseHint": "Leave empty for the default",
   "token": "API token",

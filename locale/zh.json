@@ -10,7 +10,7 @@
   "empty": "还没有账号。在下面粘贴 API Token，就能读到每天剩余的免费额度。",
   "add": "添加账号",
   "name": "名称",
-  "nameHint": "可留空，例如「主号」",
+  "nameHint": "可留空，例如 账号1",
   "base": "接口地址",
   "baseHint": "留空使用默认地址",
   "token": "API Token",
