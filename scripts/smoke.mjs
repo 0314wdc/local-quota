@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const modules = ['index.js', 'client.js', 'lib/store.js', 'lib/wire.js', 'lib/adapter.js', 'lib/models.js', 'lib/panel.js', 'lib/native.js', 'lib/host.js', 'lib/listing.js', 'lib/update.js', 'lib/links.js', 'lib/lan.js']
+const modules = ['index.js', 'client.js', 'lib/store.js', 'lib/wire.js', 'lib/adapter.js', 'lib/models.js', 'lib/panel.js', 'lib/native.js', 'lib/host.js', 'lib/listing.js', 'lib/update.js', 'lib/links.js', 'lib/lan.js', 'lib/prefs.js']
 
 let failures = 0
 const ok = (cond, label, detail = '') => {
@@ -338,6 +338,19 @@ lan.closeAllShares()
 const empty = await lan.search({ timeoutMs: 500, targets: ['127.0.0.1'] })
 ok(empty.length === 0, '没人分享时搜不到')
 ok(typeof lan.status().error === 'string', 'status 报告错误字段')
+
+/* ---------- 8. 显示偏好 ---------- */
+console.log('\n[8] 显示偏好')
+const prefsHome = mkdtempSync(join(tmpdir(), 'local-quota-prefs-'))
+const previousPrefsHome = process.env.DSH_HOME
+process.env.DSH_HOME = prefsHome
+const { readPrefs, writePrefs } = await import(new URL('../lib/prefs.js', import.meta.url).href)
+ok(readPrefs().maxVisibleAccounts === 6, '默认最多显示 6 个')
+ok(writePrefs({ maxVisibleAccounts: 2 }).maxVisibleAccounts === 2, '可设为 2')
+ok(readPrefs().maxVisibleAccounts === 2, '读回 2')
+ok(writePrefs({ maxVisibleAccounts: 0 }).maxVisibleAccounts === 1, '下限夹到 1')
+ok(writePrefs({ maxVisibleAccounts: 99 }).maxVisibleAccounts === 8, '上限夹到 8')
+process.env.DSH_HOME = previousPrefsHome
 
 console.log(`\n${failures === 0 ? '全部通过' : `${failures} 项失败`}`)
 process.exit(failures === 0 ? 0 : 1)

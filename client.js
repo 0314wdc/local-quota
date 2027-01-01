@@ -16,12 +16,13 @@ window.__ModuleLoader__.load({
     const NEARBY_PATH = '/quota/nearby';
     const NEARBY_IMPORT_PATH = '/quota/nearby/import';
     const SHARE_STOP_PATH = '/quota/share/stop';
+    const PREFS_PATH = '/quota/prefs';
     const UPGRADE_PATH = '/quota/upgrade';
     /**
      * 打包时由构建脚本写死的版本号，和 package.json 的 version 一致。
      * 面板里显示它，用来确认手机/另一台电脑装的是哪一版。
      */
-    const PLUGIN_VERSION = '1.4.2';
+    const PLUGIN_VERSION = '1.4.3';
     const REFRESH_MS = 60_000;
     const EXPORT_FILE = 'quota-accounts.json';
 
@@ -102,6 +103,12 @@ window.__ModuleLoader__.load({
         lanSearchHint: 'Tap Search nearby to look for devices that are sharing right now.',
         close: 'Close',
         noQuotaShort: 'No quota available',
+        maxVisible: 'Max shown',
+        maxVisibleUnit: 'accounts',
+        hiddenAccounts: '{n} account(s) hidden (no quota or over the limit)',
+        noVisibleQuota: 'No account is currently showing a quota.',
+        startSharing: 'Start sharing',
+        startingShare: 'Starting…',
         routeSavedMany: 'Added {n} accounts',
         routeCopy: 'Copy',
         routeCopyHint: 'Reuse this account’s endpoint, group and models; only the token is cleared',
@@ -270,6 +277,12 @@ window.__ModuleLoader__.load({
         lanSearchHint: '点「搜索附近」找现在正在分享的设备。',
         close: '关闭',
         noQuotaShort: '未查询到余额',
+        maxVisible: '最多显示',
+        maxVisibleUnit: '个',
+        hiddenAccounts: '已隐藏 {n} 个账号（查不到余额或超出显示上限）',
+        noVisibleQuota: '当前没有查到余额的账号。',
+        startSharing: '开始分享',
+        startingShare: '正在开启…',
         routeSavedMany: '已添加 {n} 个账号',
         routeCopy: '复制',
         routeCopyHint: '沿用这个账号的接口、归类和模型，只清空 Token',
@@ -431,6 +444,18 @@ window.__ModuleLoader__.load({
       if (text === 'network' || text === 'no-quota') return true;
       const http = /^http-(\d{3})$/.exec(text);
       return http !== null && Number(http[1]) >= 400 && Number(http[1]) !== 401 && Number(http[1]) !== 403 && Number(http[1]) !== 402 && Number(http[1]) !== 429;
+    }
+
+    /**
+     * 这个账号此刻有没有可展示的余额。
+     * 报错 / 没有额度接口 / 拿不到数字 → false；余额页不显示这些账号。
+     */
+    function hasQuotaValue(row) {
+      const quota = row !== null && typeof row === 'object' ? row.quota : undefined;
+      if (quota === null || typeof quota !== 'object') return false;
+      const code = typeof quota.error === 'string' ? quota.error : '';
+      if (code !== '') return false;
+      return typeof quota.remaining === 'number' && Number.isFinite(quota.remaining);
     }
 
     /** Format a token count as K / M / B for a narrow strip. */
@@ -625,7 +650,8 @@ window.__ModuleLoader__.load({
       const state = useQuota();
       const data = state.data;
       if (data === undefined) return null;
-      const rows = Array.isArray(data.accounts) ? data.accounts : [];
+      // 输入框上方的余量条也只显示有余额的账号。
+      const rows = (Array.isArray(data.accounts) ? data.accounts : []).filter(hasQuotaValue);
       if (rows.length === 0) return null;
       const total = typeof data.total === 'number' ? data.total : undefined;
       return h('div', {
@@ -692,7 +718,47 @@ window.__ModuleLoader__.load({
       const [searching, setSearching] = React.useState(false);
       const [importing, setImporting] = React.useState('');
       const [lanOpen, setLanOpen] = React.useState(false);
+      const [maxVisible, setMaxVisible] = React.useState(6);
+      const [maxAccounts, setMaxAccounts] = React.useState(8);
       const rows = data !== undefined && Array.isArray(data.accounts) ? data.accounts : [];
+      // 只显示能拿到余额的账号，再按用户设置的「最多显示几个」截断。
+      const visibleRows = rows.filter(hasQuotaValue).slice(0, Math.max(1, Number(maxVisible) || 6));
+      const hiddenCount = Math.max(0, rows.length - visibleRows.length);
+
+      React.useEffect(() => {
+        let alive = true;
+        fetch(PREFS_PATH, { headers: { accept: 'application/json' } })
+          .then((response) => response.json().catch(() => undefined))
+          .then((payload) => {
+            if (!alive || payload?.ok !== true) return;
+            if (Number.isFinite(payload?.prefs?.maxVisibleAccounts)) {
+              setMaxVisible(payload.prefs.maxVisibleAccounts);
+            }
+            if (Number.isFinite(payload?.maxAccounts)) setMaxAccounts(payload.maxAccounts);
+          })
+          .catch(() => {});
+        return () => { alive = false; };
+      }, []);
+
+      const changeMaxVisible = async (value) => {
+        const next = Math.max(1, Number(value) || 6);
+        setMaxVisible(next);
+        try {
+          const response = await fetch(PREFS_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ maxVisibleAccounts: next }),
+          });
+          const payload = await response.json().catch(() => undefined);
+          if (!response.ok || payload?.ok !== true) {
+            setNote({ tone: 'bad', text: errorText(t, String(payload?.error ?? `http-${response.status}`)) });
+          } else if (Number.isFinite(payload?.prefs?.maxVisibleAccounts)) {
+            setMaxVisible(payload.prefs.maxVisibleAccounts);
+          }
+        } catch (error) {
+          setNote({ tone: 'bad', text: String(error?.message ?? error) });
+        }
+      };
 
       /** Post one management action and refresh the shared snapshot from the reply. */
       const post = async (path, body) => {
@@ -1032,7 +1098,7 @@ window.__ModuleLoader__.load({
       ...[
         ['refresh', refresh, state.phase === 'loading'],
         ['export', doExport, busy || rows.length === 0],
-        ['share', () => setLanOpen(true), busy || rows.length === 0],
+        ['share', () => { setNote(undefined); setLanOpen(true); }, busy || rows.length === 0],
         ['import', doImport, busy],
       ].map(([key, onClick, disabled]) => h('button', {
         key,
@@ -1077,7 +1143,14 @@ window.__ModuleLoader__.load({
               h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
                 h('div', { style: { fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-secondary)' } }, t('lanMine')),
                 sharing === undefined
-                  ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, t('lanNotSharing'))
+                  ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                      h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)', flex: '1 1 160px' } }, t('lanNotSharing')),
+                      Btn({
+                        text: busy ? t('startingShare') : t('startSharing'),
+                        onClick: doShare,
+                        disabled: busy || rows.length === 0,
+                        strong: true,
+                      }))
                   : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
                       h('div', {
                         style: { fontSize: '12px', color: TONE.good, wordBreak: 'break-all', userSelect: 'all' },
@@ -1087,6 +1160,14 @@ window.__ModuleLoader__.load({
                       h('div', { style: { display: 'flex', gap: '6px' } },
                         Btn({ text: t('copied'), onClick: () => { navigator.clipboard?.writeText?.(sharing.url).catch(() => {}); }, disabled: busy }),
                         Btn({ text: t('shareStop'), onClick: doStopShare, disabled: busy })))),
+              note !== undefined
+                ? h('div', {
+                    style: {
+                      fontSize: '12px',
+                      color: note.tone === 'bad' ? TONE.bad : note.tone === 'good' ? TONE.good : note.tone === 'warn' ? TONE.warn : 'var(--dsw-alias-label-secondary)',
+                    },
+                  }, note.text)
+                : null,
               // 附近设备
               h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
                 h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
@@ -1122,6 +1203,30 @@ window.__ModuleLoader__.load({
                       ))))
         : null;
 
+      const maxOptions = Array.from({ length: Math.max(1, maxAccounts) }, (_, i) => i + 1);
+      const displayLimit = h('label', {
+        style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' },
+      },
+      t('maxVisible'),
+      h('select', {
+        value: maxVisible,
+        onChange: (event) => changeMaxVisible(event.target.value),
+        style: {
+          height: '28px',
+          padding: '0 6px',
+          borderRadius: '7px',
+          border: '1px solid var(--dsw-alias-border-l1)',
+          background: 'var(--dsw-alias-bg-layer-2)',
+          color: 'var(--dsw-alias-label-primary)',
+          fontSize: '12px',
+          font: 'inherit',
+        },
+      }, maxOptions.map((n) => h('option', { key: n, value: n }, String(n)))),
+      t('maxVisibleUnit'),
+      hiddenCount > 0
+        ? h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ` · ${t('hiddenAccounts', { n: hiddenCount })}`)
+        : null);
+
       return h('div', {
         'data-plugin': 'quota-tab',
         style: { display: 'flex', flexDirection: 'column', gap: '8px' },
@@ -1132,7 +1237,10 @@ window.__ModuleLoader__.load({
       },
       rows.length === 0
         ? h('div', { style: { fontSize: '13px', lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)' } }, t('empty'))
-        : rows.map((row) => h(AccountRow, { key: row.id, row, t }))),
+        : visibleRows.length === 0
+          ? h('div', { style: { fontSize: '13px', lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)' } }, t('noVisibleQuota'))
+          : visibleRows.map((row) => h(AccountRow, { key: row.id, row, t }))),
+      rows.length > 0 ? displayLimit : null,
       state.phase === 'failed' && h('div', { style: { fontSize: '12px', color: TONE.bad } }, state.error),
       note !== undefined && h('div', {
         style: { fontSize: '12px', color: note.tone === 'bad' ? TONE.bad : note.tone === 'good' ? TONE.good : note.tone === 'warn' ? TONE.warn : 'var(--dsw-alias-label-secondary)' },
