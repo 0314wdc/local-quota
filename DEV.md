@@ -9,8 +9,8 @@
 | --- | --- |
 | 仓库 | `https://github.com/0314wdc/local-quota`（**公开**；仅用于 GitHub Releases 在线更新，未发布 npm、未上架插件市场） |
 | 默认分支 | `main` |
-| 当前发布版本 | **v1.4.1**（合并手机 AI 的改动；tag `v1.4.1`） |
-| Release 安装包 | 手机 `local-quota-1.4.1.tgz`；电脑 `local-quota-1.4.1-desktop.zip`；更新器用 `local-quota-1.4.1-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
+| 当前发布版本 | **v1.4.2**（界面与多账号优化；tag `v1.4.2`） |
+| Release 安装包 | 手机 `local-quota-1.4.2.tgz`；电脑 `local-quota-1.4.2-desktop.zip`；更新器用 `local-quota-1.4.2-manifest.json`（GitHub Actions 自动构建并挂到 Release） |
 | 本地开发目录 | 任意目录中的本仓库 clone（路径随机器；不要把真实路径写进公开文档） |
 | 测试命令 | `npm test`（离线冒烟，不联网） |
 | 发布构建命令 | `npm run release:assets -- --out dist`（手机 tgz + 电脑 zip + manifest + 发布说明） |
@@ -37,7 +37,7 @@
 - **明文 token**：账号文件、导出文件、局域网分享内容、`quota-accounts.json` 都是明文 token。
   代码里只在主机内使用；HTTP 响应只返回打码后的 `masked`。**不要把真实配置、日志、tarball 提交到 git。**
 - **版本号三处一致**：`package.json.version`、`lib/store.js` 的 `VERSION`、`client.js` 的 `PLUGIN_VERSION`。
-面板标题会显示 `v<版本>`（网页 `余量 v1.4.1`，手机 `剩余额度 · v1.4.1` / `模型路由 · v1.4.1` / `局域网分享 · v1.4.1`）。
+面板标题会显示 `v<版本>`（网页 `余量 v1.4.2`，手机 `剩余额度 · v1.4.2` / `模型路由 · v1.4.2` / `局域网分享 · v1.4.2`）。
 - **本机 DNS 特例**：开发机解析 `github.com` 会超时，但 `api.github.com` 正常。仓库本地配置了
   `http.curloptResolve`（2026-12-31 推到 `github.com:443:140.82.114.3`；可用 IP 会变，只在本仓库生效，不在提交里）。
   如果换机器 `git push` 超时，先用 `git ls-remote` 验证；必要时用 `curl --resolve` 试出可用 IP 后更新该本地配置，
@@ -128,6 +128,7 @@
 | 2026-12-31 | 新增 `PHONE-AI-CHECKLIST.md`（手机报错排查、手机文件选择导入、局域网自动发现+手机发起分享施工单）；未改运行时代码 | 文档自查；运行时代码沿用 v1.3.2 的 `npm test` 通过结果；真机待测 | 见 `git log -1`（docs commit） | 手机 AI 按清单执行；无法推送时把修改交回我们上传 |
 | 2027-01-01 | v1.4.0：电脑端局域网互传（分享时 UDP 应答、对方点「搜索附近」才探测、搜到后显式导入、可停止分享）+ 共享链接池页签（网址/备注/关联账号，无 Token）；抽出 `lib/lan.js`、`lib/links.js`；README/DEV 更新 | `npm test` 新增链接池与局域网发现共 40 项；路由级端到端：分享→搜索→导入、重复导入拒绝、`javascript:` 拦截、token 不暴露给浏览器 | tag `v1.4.0` | 手机 AI 合并后接手机端分享 UI；用户真机验证跨设备发现 |
 | 2027-01-01 | v1.4.1：合并手机 AI 的改动 —— 新增 `lan` 原生面板（发起/停止分享、搜索附近、导入、复制链接）、手机选文件导入（`files` 能力 + `pickImportFile`/`importPicked`）、`actionRows()` 每行 4 个按钮、`listModels` 改 30 秒 pending、`use`/`dropModel` 账号匹配修复、`models` 表单；把它的常驻广播改成按需探测，`host.js` 分享/附近路由改用同一份 `lib/lan.js` 状态（电脑手机互相可见/可停） | `npm test` 全绿（含链接池 11 项、局域网 22 项）；路由级端到端：链接池、分享→POST 搜索→停止、手机面板发起分享后网页端可见、全部停止归零 | tag `v1.4.1` | 手机真机验证选文件与双向发现；用户测电脑在线更新 |
+| 2027-01-01 | v1.4.2：链接一条可关联多个账号（`accountIds`，旧 `accountId` 自动升级）；余额页紧凑化（查不到余额只显示「未查询到余额」，隐藏空字段；手机默认收起账号块）；编辑区可改接口地址与 Token（留空不改）；同一 base 多 Token 一次加多个账号（网页 textarea 一行一个 token，手机同样支持）+ 每个账号「复制」按钮只清 Token；分享/搜索收进弹窗（`Modal`）；手机 `panel.js` 同步这些改动 | `npm test` 全绿（链接多账号去重/清空、删除断言修正）；v1.4.2 路由级端到端：多 token 建 2 账号、改接口+token、不传 token 保持不变、链接多账号增删 | tag `v1.4.2` | 用户测电脑在线更新到 1.4.2；手机真机确认多 Token 与编辑 Token |
 
 > 中断接手时：先跑 `git status` 和 `npm test`，读本表最后一行，再确认是否有未提交改动；不要重复已推送的 tag。
 > 如果当前有做了一半的需求，**先把它写进本表再继续**。

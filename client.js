@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
      * 打包时由构建脚本写死的版本号，和 package.json 的 version 一致。
      * 面板里显示它，用来确认手机/另一台电脑装的是哪一版。
      */
-    const PLUGIN_VERSION = '1.4.1';
+    const PLUGIN_VERSION = '1.4.2';
     const REFRESH_MS = 60_000;
     const EXPORT_FILE = 'quota-accounts.json';
 
@@ -96,6 +96,21 @@ window.__ModuleLoader__.load({
         shareStopped: 'Sharing stopped',
         shareDiscoverable: 'Other devices on this LAN can find this when they search.',
         shareNotDiscoverable: 'Link works, but auto-discovery did not start (UDP busy or blocked).',
+        lanTitle: 'LAN sharing',
+        lanMine: 'Sharing from this device',
+        lanNotSharing: 'Not sharing. Turn it on here when another device needs your accounts.',
+        lanSearchHint: 'Tap Search nearby to look for devices that are sharing right now.',
+        close: 'Close',
+        noQuotaShort: 'No quota available',
+        routeSavedMany: 'Added {n} accounts',
+        routeCopy: 'Copy',
+        routeCopyHint: 'Reuse this account’s endpoint, group and models; only the token is cleared',
+        routeCopyDone: 'Filled the form from this account — paste a different token and save.',
+        tokenCount: '{n} tokens',
+        tokenMultiHint: 'One token per line to add several accounts on this endpoint',
+        linkAccounts: 'Related accounts (tap to toggle)',
+        linkAccountsPicked: '{n} linked',
+        linkNoAccounts: 'No account yet',
         routes: 'Picker groups',
         routeEmpty: 'No account yet. Add one below: one token plus one model id is enough, and it shows up in the model picker right away.',
         routeAddAccount: 'Add account',
@@ -249,6 +264,21 @@ window.__ModuleLoader__.load({
         shareStopped: '已停止分享',
         shareDiscoverable: '同一局域网的其他设备搜索时能找到这条分享。',
         shareNotDiscoverable: '链接可用，但自动发现没起来（UDP 被占用或被拦）。',
+        lanTitle: '局域网分享',
+        lanMine: '本机正在分享',
+        lanNotSharing: '还没分享。别的设备需要你的账号时，在这里打开。',
+        lanSearchHint: '点「搜索附近」找现在正在分享的设备。',
+        close: '关闭',
+        noQuotaShort: '未查询到余额',
+        routeSavedMany: '已添加 {n} 个账号',
+        routeCopy: '复制',
+        routeCopyHint: '沿用这个账号的接口、归类和模型，只清空 Token',
+        routeCopyDone: '已把接口和模型填进下方表单，粘一个新 Token 保存即可。',
+        tokenCount: '{n} 个 Token',
+        tokenMultiHint: '一行一个 Token，可一次在这个接口下加多个账号',
+        linkAccounts: '关联账号（点一下切换）',
+        linkAccountsPicked: '已关联 {n} 个',
+        linkNoAccounts: '还没有账号',
         routes: '选择器分组',
         routeEmpty: '还没有账号。下面填一个 Token + 一个模型 ID 就够了，保存后立刻出现在模型选择器里。',
         routeAddAccount: '添加账号',
@@ -503,6 +533,9 @@ window.__ModuleLoader__.load({
       const used = typeof quota.used === 'number' ? quota.used : undefined;
       const limit = typeof quota.limit === 'number' ? quota.limit : undefined;
       const remaining = typeof quota.remaining === 'number' ? quota.remaining : undefined;
+      // 既没报错也拿不到数字：同样只显示「未查询到余额」，不再堆空白字段。
+      const unknown = !failed && (remaining === undefined || remaining === null);
+      const bare = noQuota || unknown;
       const pct = limit !== undefined && limit > 0 && remaining !== undefined ? Math.max(0, Math.min(100, (remaining / limit) * 100)) : undefined;
       const tone = failed ? TONE.bad : noQuota || pct === undefined ? TONE.mute : pct <= 10 ? TONE.bad : pct <= 30 ? TONE.warn : TONE.good;
       const reset = clock(quota.reset);
@@ -510,8 +543,8 @@ window.__ModuleLoader__.load({
         style: {
           display: 'flex',
           flexDirection: 'column',
-          gap: '8px',
-          padding: '12px 14px',
+          gap: '6px',
+          padding: '10px 12px',
           borderRadius: '10px',
           border: '1px solid var(--dsw-alias-border-l1)',
           background: 'var(--dsw-alias-bg-layer-1)',
@@ -520,7 +553,7 @@ window.__ModuleLoader__.load({
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
         h('span', {
           style: {
-            fontSize: '14px',
+            fontSize: '13px',
             fontWeight: 600,
             color: 'var(--dsw-alias-label-primary)',
             overflow: 'hidden',
@@ -529,18 +562,24 @@ window.__ModuleLoader__.load({
           },
         }, row.label),
         h('span', {
-          style: {
-            fontSize: '12px',
-            color: 'var(--dsw-alias-label-tertiary)',
-            fontVariantNumeric: 'tabular-nums',
-          },
+          style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', fontVariantNumeric: 'tabular-nums' },
         }, row.masked),
         h('span', {
-          style: { marginLeft: 'auto', fontSize: '14px', fontWeight: 600, color: tone, fontVariantNumeric: 'tabular-nums' },
-        }, failed ? '—' : fmt(remaining))),
-      failed
-        ? h('div', { style: { fontSize: '12px', color: TONE.bad } }, errorText(t, code))
-        : h('div', {
+          style: {
+            marginLeft: 'auto',
+            fontSize: bare || failed ? '12px' : '14px',
+            fontWeight: bare || failed ? 400 : 600,
+            color: bare || failed ? TONE.mute : tone,
+            fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+          },
+        }, bare ? t('noQuotaShort') : failed ? t('noQuotaShort') : fmt(remaining))),
+      // 查不到余额/没有额度接口：一行说明就够；出真的错误才标红给原因。
+      bare
+        ? null
+        : failed
+          ? h('div', { style: { fontSize: '12px', color: TONE.bad } }, errorText(t, code))
+          : h('div', {
             style: {
               height: '6px',
               borderRadius: '999px',
@@ -557,23 +596,22 @@ window.__ModuleLoader__.load({
               transition: 'width .2s ease',
             },
           })),
-      // 没有额度可看时也要说明一句，别留一排行内空白。
-      noQuota ? h('div', { style: { fontSize: '12px', color: TONE.mute } }, t('noQuota')) : null,
-      h('div', {
-        style: {
-          display: 'flex',
-          gap: '12px',
-          flexWrap: 'wrap',
-          fontSize: '12px',
-          color: 'var(--dsw-alias-label-tertiary)',
-          fontVariantNumeric: 'tabular-nums',
-        },
-      },
-      !failed && h('span', null, `${t('left')} ${fmt(remaining)} / ${fmt(limit)}`),
-      !failed && used !== undefined && h('span', null, `${t('used')} ${fmt(used)}`),
-      reset !== undefined && h('span', null, `${t('resets')} ${reset}`),
-      quota.approximate === true && h('span', null, t('approximate')),
-      h('span', null, `${t('routeGroup')} ${row.group ?? ''}`)));
+      bare
+        ? null
+        : h('div', {
+            style: {
+              display: 'flex',
+              gap: '10px',
+              flexWrap: 'wrap',
+              fontSize: '11px',
+              color: 'var(--dsw-alias-label-tertiary)',
+              fontVariantNumeric: 'tabular-nums',
+            },
+          },
+          h('span', null, `${fmt(remaining)} / ${fmt(limit)}`),
+          used !== undefined && h('span', null, `${t('used')} ${fmt(used)}`),
+          reset !== undefined && h('span', null, `${t('resets')} ${reset}`),
+          quota.approximate === true && h('span', null, t('approximate'))));
     }
 
     /**
@@ -653,6 +691,7 @@ window.__ModuleLoader__.load({
       const [peers, setPeers] = React.useState(undefined);
       const [searching, setSearching] = React.useState(false);
       const [importing, setImporting] = React.useState('');
+      const [lanOpen, setLanOpen] = React.useState(false);
       const rows = data !== undefined && Array.isArray(data.accounts) ? data.accounts : [];
 
       /** Post one management action and refresh the shared snapshot from the reply. */
@@ -993,7 +1032,7 @@ window.__ModuleLoader__.load({
       ...[
         ['refresh', refresh, state.phase === 'loading'],
         ['export', doExport, busy || rows.length === 0],
-        ['share', doShare, busy || rows.length === 0],
+        ['share', () => setLanOpen(true), busy || rows.length === 0],
         ['import', doImport, busy],
       ].map(([key, onClick, disabled]) => h('button', {
         key,
@@ -1028,50 +1067,60 @@ window.__ModuleLoader__.load({
       }, t('goRoutes'));
 
       /**
-       * 附近分享：分享方开着才做服务器；这边只有点「搜索附近」才探测一次。
-       * 没人在分享就是一句「没有发现」，不自动轮询。
+       * 局域网分享：收进一个弹窗，不再占着账号页底部那一大块。
+       * 分享方开着才做服务器；这边只有点「搜索附近」才探测一次。
        */
-      const nearbyBlock = h('div', {
-        style: {
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          padding: '10px 12px',
-          borderRadius: '10px',
-          border: '1px solid var(--dsw-alias-border-l1)',
-          background: 'var(--dsw-alias-bg-layer-1)',
-        },
-      },
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-        h('span', { style: { fontSize: '13px', fontWeight: 600 } }, t('nearby')),
-        h('span', { style: { marginLeft: 'auto', display: 'flex', gap: '6px' } },
-          Btn({
-            text: searching ? t('nearbySearching') : t('nearbySearch'),
-            onClick: doSearchNearby,
-            disabled: searching || busy,
-          }),
-          sharing !== undefined ? Btn({ text: t('shareStop'), onClick: doStopShare, disabled: busy }) : null)),
-      sharing !== undefined
-        ? h('div', { style: { fontSize: '12px', lineHeight: 1.6, color: TONE.good, wordBreak: 'break-all' } },
-            `${t('shareReady')} ${sharing.url} · ${t(sharing.discoverable ? 'shareDiscoverable' : 'shareNotDiscoverable')}`)
-        : null,
-      peers !== undefined && peers.length === 0
-        ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, t('nearbyNone'))
-        : null,
-      ...(peers ?? []).map((peer) => h('div', {
-        key: peer.id,
-        style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px' },
-      },
-      h('span', { style: { fontWeight: 600 } }, peer.device || peer.address),
-      h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } },
-        `${peer.address} · ${peer.count ?? 0} · ${Math.max(0, Math.round(Number(peer.secondsLeft ?? 0) / 60))} ${t('shareMinutes')}`),
-      h('span', { style: { marginLeft: 'auto' } },
-        Btn({
-          text: importing === peer.id ? t('nearbyImporting') : t('nearbyImport'),
-          strong: true,
-          disabled: importing !== '',
-          onClick: () => doImportNearby(peer),
-        })))));
+      const shareDialog = lanOpen
+        ? h(Modal, { title: t('lanTitle'), onClose: () => setLanOpen(false), t },
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+              // 本机分享
+              h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                h('div', { style: { fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-secondary)' } }, t('lanMine')),
+                sharing === undefined
+                  ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, t('lanNotSharing'))
+                  : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                      h('div', {
+                        style: { fontSize: '12px', color: TONE.good, wordBreak: 'break-all', userSelect: 'all' },
+                      }, sharing.url),
+                      h('div', { style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)' } },
+                        t(sharing.discoverable ? 'shareDiscoverable' : 'shareNotDiscoverable')),
+                      h('div', { style: { display: 'flex', gap: '6px' } },
+                        Btn({ text: t('copied'), onClick: () => { navigator.clipboard?.writeText?.(sharing.url).catch(() => {}); }, disabled: busy }),
+                        Btn({ text: t('shareStop'), onClick: doStopShare, disabled: busy })))),
+              // 附近设备
+              h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                  h('span', { style: { fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-secondary)' } }, t('nearby')),
+                  h('span', { style: { marginLeft: 'auto' } }),
+                  Btn({
+                    text: searching ? t('nearbySearching') : t('nearbySearch'),
+                    onClick: doSearchNearby,
+                    disabled: searching || busy,
+                    strong: true,
+                  })),
+                peers === undefined
+                  ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, t('lanSearchHint'))
+                  : peers.length === 0
+                    ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, t('nearbyNone'))
+                    : peers.map((peer) => h('div', {
+                        key: peer.id,
+                        style: {
+                          display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px',
+                          padding: '8px 10px', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-2)',
+                        },
+                      },
+                      h('span', { style: { fontWeight: 600 } }, peer.device || peer.address),
+                      h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } },
+                        `${peer.address} · ${Math.max(0, Math.round(Number(peer.secondsLeft ?? 0) / 60))} ${t('shareMinutes')}`),
+                      h('span', { style: { marginLeft: 'auto' } },
+                        Btn({
+                          text: importing === peer.id ? t('nearbyImporting') : t('nearbyImport'),
+                          strong: true,
+                          disabled: importing !== '',
+                          onClick: () => doImportNearby(peer),
+                        }))),
+                      ))))
+        : null;
 
       return h('div', {
         'data-plugin': 'quota-tab',
@@ -1088,7 +1137,7 @@ window.__ModuleLoader__.load({
       note !== undefined && h('div', {
         style: { fontSize: '12px', color: note.tone === 'bad' ? TONE.bad : note.tone === 'good' ? TONE.good : note.tone === 'warn' ? TONE.warn : 'var(--dsw-alias-label-secondary)' },
       }, note.text),
-      nearbyBlock,
+      shareDialog,
       hint);
     }
 
@@ -1172,6 +1221,60 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 轻量弹窗：一个遮罩 + 居中卡片，点遮罩/关闭按钮/按 Esc 都关掉。
+     * 面板本身在 iframe 里，所以滚动锁在遮罩上而不是 document。
+     */
+    function Modal({ title, children, onClose, t }) {
+      React.useEffect(() => {
+        const onKey = (event) => {
+          if (event.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [onClose]);
+      return h('div', {
+        style: {
+          position: 'fixed',
+          inset: 0,
+          zIndex: 60,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '16px',
+          background: 'rgb(0 0 0 / 32%)',
+        },
+        onMouseDown: (event) => {
+          if (event.target === event.currentTarget) onClose();
+        },
+      },
+      h('div', {
+        role: 'dialog',
+        'aria-modal': 'true',
+        style: {
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          width: '100%',
+          maxWidth: '440px',
+          maxHeight: '80vh',
+          overflow: 'auto',
+          padding: '16px',
+          borderRadius: '12px',
+          border: '1px solid var(--dsw-alias-border-l1)',
+          background: 'var(--dsw-alias-bg-base)',
+          color: 'var(--dsw-alias-label-primary)',
+          boxShadow: '0 12px 32px rgb(0 0 0 / 24%)',
+        },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+        h('span', { style: { fontSize: '14px', fontWeight: 600 } }, title),
+        h('span', { style: { marginLeft: 'auto' } }),
+        Btn({ text: t('close'), onClick: onClose })),
+      children));
+    }
+
+    /**
      * 链接编辑表单：必须是独立组件，不能写成普通函数里调用 useState
      * （那样每次父组件重渲染 hook 顺序都会变，React 会报错/白屏）。
      */
@@ -1179,7 +1282,9 @@ window.__ModuleLoader__.load({
       const [name, setName] = React.useState(form.name ?? '');
       const [url, setUrl] = React.useState(form.url ?? '');
       const [noteText, setNoteText] = React.useState(form.note ?? '');
-      const [accountId, setAccountId] = React.useState(form.accountId ?? '');
+      const [accountIds, setAccountIds] = React.useState(
+        Array.isArray(form.accountIds) ? form.accountIds : (form.accountId ? [form.accountId] : []),
+      );
       return h('div', {
         style: {
           display: 'flex',
@@ -1194,26 +1299,39 @@ window.__ModuleLoader__.load({
       TextField({ id: 'link-url', title: t('linkUrl'), hint: 'https://example.com', value: url, onChange: setUrl }),
       TextField({ id: 'link-name', title: t('linkName'), hint: '', value: name, onChange: setName }),
       TextField({ id: 'link-note', title: t('linkNote'), hint: '', value: noteText, onChange: setNoteText }),
-      h('label', { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 } },
-        h('span', { style: { fontSize: '12px', fontWeight: 500, color: 'var(--dsw-alias-label-secondary)' } }, t('linkAccount')),
-        h('select', {
-          value: accountId,
-          onChange: (event) => setAccountId(event.target.value),
-          style: {
-            height: '34px',
-            padding: '0 8px',
-            borderRadius: '8px',
-            border: '1px solid var(--dsw-alias-border-l1)',
-            background: 'var(--dsw-alias-bg-layer-1)',
-            color: 'var(--dsw-alias-label-primary)',
-            fontSize: '13px',
-            font: 'inherit',
-          },
-        },
-        h('option', { value: '' }, t('linkNone')),
-        ...accounts.map((a) => h('option', { key: a.id, value: a.id }, a.label)))),
+      // 一条链接可以关联多个账号：点一下切换，选中项高亮。
+      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 } },
+        h('span', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } },
+          h('span', { style: { fontSize: '12px', fontWeight: 500, color: 'var(--dsw-alias-label-secondary)' } }, t('linkAccounts')),
+          accountIds.length === 0
+            ? h('span', { style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)' } }, t('linkNone'))
+            : h('span', { style: { fontSize: '11px', color: TONE.good } }, t('linkAccountsPicked', { n: accountIds.length }))),
+        h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+          ...(accounts.length === 0
+            ? [h('span', { key: 'none', style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } }, t('linkNoAccounts'))]
+            : accounts.map((a) => {
+                const picked = accountIds.includes(a.id);
+                return h('button', {
+                  key: a.id,
+                  type: 'button',
+                  onClick: () => setAccountIds(picked
+                    ? accountIds.filter((id) => id !== a.id)
+                    : [...accountIds, a.id]),
+                  style: {
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    border: `1px solid ${picked ? 'var(--dsw-alias-state-business-primary)' : 'var(--dsw-alias-border-l1)'}`,
+                    background: picked ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                    color: picked ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)',
+                    fontSize: '12px',
+                    fontWeight: picked ? 600 : 400,
+                    cursor: busy ? 'default' : 'pointer',
+                    font: 'inherit',
+                  },
+                }, a.label);
+              })))),
       h('div', { style: { display: 'flex', gap: '8px', paddingTop: '2px' } },
-        Btn({ text: submitText, strong: true, disabled: busy, onClick: () => onSubmit({ name, url, note: noteText, accountId }) }),
+        Btn({ text: submitText, strong: true, disabled: busy, onClick: () => onSubmit({ name, url, note: noteText, accountIds }) }),
         Btn({ text: t('linkCancel'), onClick: onCancel, disabled: busy })));
     }
 
@@ -1286,7 +1404,7 @@ window.__ModuleLoader__.load({
       };
 
       const save = async (form) => {
-        const ok = await send({ action: 'update', id: form.id, name: form.name, url: form.url, note: form.note, accountId: form.accountId });
+        const ok = await send({ action: 'update', id: form.id, name: form.name, url: form.url, note: form.note, accountIds: form.accountIds });
         if (!ok) return;
         setDraft(undefined);
         setNote({ tone: 'good', text: t('linkDone') });
@@ -1302,10 +1420,12 @@ window.__ModuleLoader__.load({
         window.open(url, '_blank', 'noopener,noreferrer');
       };
 
-      const accountLabel = (accountId) => {
-        if (!accountId) return '';
-        const found = accounts.find((a) => a.id === accountId);
-        return found === undefined ? '' : found.label;
+      /** 这条链接关联的账号名（可多个）；已被删掉的账号直接略过。 */
+      const accountLabels = (row) => {
+        const ids = Array.isArray(row.accountIds) ? row.accountIds : (row.accountId ? [row.accountId] : []);
+        return ids
+          .map((id) => accounts.find((a) => a.id === id)?.label)
+          .filter((label) => typeof label === 'string' && label !== '');
       };
 
       const rowView = (row) => {
@@ -1321,7 +1441,7 @@ window.__ModuleLoader__.load({
               onCancel: () => setDraft(undefined),
             }));
         }
-        const related = accountLabel(row.accountId);
+        const related = accountLabels(row);
         return h('div', {
           key: row.id,
           style: {
@@ -1337,9 +1457,9 @@ window.__ModuleLoader__.load({
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 } },
           h('div', { style: { display: 'flex', alignItems: 'baseline', gap: '8px', minWidth: 0 } },
             h('span', { style: { fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, row.name),
-            related === '' ? null : h('span', {
-              style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', whiteSpace: 'nowrap' },
-            }, related)),
+            related.length === 0 ? null : h('span', {
+              style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)' },
+            }, related.join(' · '))),
           h('span', {
             style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
           }, row.url),
@@ -1362,7 +1482,7 @@ window.__ModuleLoader__.load({
           text: t('linkAdd'),
           strong: true,
           disabled: busy || full || draft !== undefined,
-          onClick: () => setDraft({ id: '', name: '', url: '', note: '', accountId: '' }),
+            onClick: () => setDraft({ id: '', name: '', url: '', note: '', accountIds: [] }),
         })),
       draft !== undefined && draft.id === ''
         ? h(LinkForm, {
@@ -1385,7 +1505,7 @@ window.__ModuleLoader__.load({
 
     /** 编辑草稿的空值。 */
     function blankEdit() {
-      return { id: '', label: '', group: '', model: '', top: 'max', warn: '' };
+      return { id: '', label: '', group: '', base: '', token: '', model: '', top: 'max', warn: '' };
     }
 
     /**
@@ -1403,6 +1523,11 @@ window.__ModuleLoader__.load({
       const [label, setLabel] = React.useState('');
       const [base, setBase] = React.useState('');
       const [token, setToken] = React.useState('');
+      /** 多行 token：同一个 base 一次加几个账号。 */
+      const tokenLines = React.useMemo(
+        () => token.split(/\r?\n|,|;|\s+/).map((v) => v.trim()).filter((v, i, all) => v !== '' && all.indexOf(v) === i),
+        [token],
+      );
       const [modelId, setModelId] = React.useState('');
       const [effort, setEffort] = React.useState('max');
       const [groupDraft, setGroupDraft] = React.useState('');
@@ -1515,15 +1640,17 @@ window.__ModuleLoader__.load({
         }
         setAddWarn('');
         setNote({ tone: 'info', text: t('adding') });
-        const payload = await post({ action: 'addAccount', group, label, base, token, modelId, effort });
+        // 多行 token 一次提交；后端按同一个 base 逐个建账号（账号1、账号2…）。
+        const payload = await post({ action: 'addAccount', group, label, base, tokens: tokenLines, modelId, effort });
         if (payload !== undefined) {
           setLabel('');
           setToken('');
           setModelId('');
           // 供应商没有额度接口也照样添加成功，只是提示一句，不拦。
           const probe = payload.probe;
+          const count = typeof payload.savedCount === 'number' ? payload.savedCount : 1;
           setNote(probe === undefined || probe === null
-            ? { tone: 'good', text: t('routeSaved') }
+            ? { tone: 'good', text: count > 1 ? t('routeSavedMany', { n: count }) : t('routeSaved') }
             : { tone: 'warn', text: t('addedNoQuota', { code: errorText(t, probe) }) });
         }
       };
@@ -1534,6 +1661,8 @@ window.__ModuleLoader__.load({
           id: account.id,
           label: account.label,
           group: account.group,
+          base: account.base ?? '',
+          token: '',
           model: '',
           top: 'max',
           warn: '',
@@ -1542,7 +1671,15 @@ window.__ModuleLoader__.load({
 
       const saveEdit = async () => {
         if (edit.id === '') return;
-        const payload = await post({ action: 'update', id: edit.id, label: edit.label, group: edit.group });
+        // base/token 只在真的改过时才提交：token 留空表示「不换」。
+        const payload = await post({
+          action: 'update',
+          id: edit.id,
+          label: edit.label,
+          group: edit.group,
+          ...(String(edit.base ?? '').trim() === '' ? {} : { base: edit.base }),
+          ...(String(edit.token ?? '').trim() === '' ? {} : { token: edit.token }),
+        });
         if (payload !== undefined) {
           setEdit(blankEdit());
           setNote({ tone: 'good', text: t('updated') });
@@ -1749,6 +1886,9 @@ window.__ModuleLoader__.load({
               },
               TextField({ id: `r-label-${account.id}`, title: t('routeLabel'), hint: t('routeLabelHint'), value: edit.label, onChange: (v) => setEdit({ ...edit, label: v }) }),
               TextField({ id: `r-group-${account.id}`, title: t('routeGroup'), hint: t('routeGroupHint'), value: edit.group, onChange: (v) => setEdit({ ...edit, group: v }) }),
+              // 接口地址和 Token 也在这里改：Token 失效时不用删账号重加。
+              TextField({ id: `r-base-${account.id}`, title: t('routeBase'), hint: defaultBase === '' ? t('baseHint') : defaultBase, value: edit.base, onChange: (v) => setEdit({ ...edit, base: v }) }),
+              TextField({ id: `r-token-${account.id}`, title: t('routeToken'), hint: t('tokenEditHint'), value: edit.token, onChange: (v) => setEdit({ ...edit, token: v }) }),
               h('div', { style: { fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-secondary)' } }, t('editModels')),
               account.models.length === 0
                 ? h('div', { style: { fontSize: '12px', color: TONE.warn } }, t('routeNoModel'))
@@ -1812,6 +1952,26 @@ window.__ModuleLoader__.load({
               style: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', wordBreak: 'break-all' },
             }, `${account.base} · ${account.masked}`),
             h('span', { style: { marginLeft: 'auto' } }),
+            Btn({
+              text: t('routeCopy'),
+              title: t('routeCopyHint'),
+              onClick: () => {
+                // 复制上一个账号的接口/归类/模型，只清空 Token：换 Key 时不用重填一堆。
+                setGroup(account.group);
+                setBase(account.base);
+                setLabel(`${account.label}2`);
+                setToken('');
+                const first = account.models[0];
+                if (first !== undefined) {
+                  setModelId(first.id);
+                  setEffort(first.top ?? 'max');
+                }
+                setAddOpen(true);
+                setAddWarn('');
+                setNote({ tone: 'info', text: t('routeCopyDone') });
+              },
+              disabled: busy || accounts.length >= max,
+            }),
             Btn({ text: t('edit'), onClick: () => (isEditing ? setEdit(blankEdit()) : openEdit(account)), disabled: busy }),
             Btn({ text: t('routeDrop'), onClick: () => drop(account.id), disabled: busy })),
           ...modelRows,
@@ -1885,7 +2045,39 @@ window.__ModuleLoader__.load({
             h('div', { style: { flex: '1 1 120px', minWidth: 0 } },
               TextField({ id: 'm-label', title: t('routeLabel'), hint: t('routeLabelHint'), value: label, onChange: setLabel }))),
           TextField({ id: 'm-base', title: t('routeBase'), hint: defaultBase === '' ? t('baseHint') : defaultBase, value: base, onChange: setBase }),
-          TextField({ id: 'm-token', title: t('routeToken'), hint: t('tokenHint'), value: token, onChange: setToken }),
+          // Token 可以一行一个：同一个 base 下批量加账号（账号1、账号2…），不用重复填接口。
+          h('label', {
+            htmlFor: 'quota-m-token',
+            style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 },
+          },
+          h('span', { style: { display: 'flex', alignItems: 'baseline', gap: '8px' } },
+            h('span', { style: { fontSize: '12px', fontWeight: 500, color: 'var(--dsw-alias-label-secondary)' } }, t('routeToken')),
+            tokenLines.length > 1
+              ? h('span', { style: { fontSize: '11px', color: TONE.good } }, t('tokenCount', { n: tokenLines.length }))
+              : null),
+          h('textarea', {
+            id: 'quota-m-token',
+            value: token,
+            rows: tokenLines.length > 1 ? Math.min(6, tokenLines.length) : 1,
+            placeholder: t('tokenMultiHint'),
+            spellCheck: false,
+            autoComplete: 'off',
+            onChange: (event) => setToken(event.target.value),
+            style: {
+              boxSizing: 'border-box',
+              width: '100%',
+              minHeight: '34px',
+              padding: '7px 10px',
+              borderRadius: '8px',
+              border: '1px solid var(--dsw-alias-border-l1)',
+              background: 'var(--dsw-alias-bg-layer-2)',
+              color: 'var(--dsw-alias-label-primary)',
+              fontSize: '13px',
+              font: 'inherit',
+              resize: 'vertical',
+              outline: 'none',
+            },
+          })),
           // 先按 base + token 拉一次列表，选一个填进「模型 ID」，也可以照旧手打。
           h('div', { style: { display: 'flex', alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' } },
             h('div', { style: { flex: '1 1 200px', minWidth: 0 } },
