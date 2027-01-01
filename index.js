@@ -11,6 +11,7 @@ import { apply as nativeApply } from './lib/native.js'
 import { apply as hostApply } from './lib/host.js'
 import { applyModels, trace } from './lib/models.js'
 import { panel } from './lib/panel.js'
+import { closeAllShares } from './lib/lan.js'
 
 export const name = 'local-quota'
 
@@ -39,6 +40,13 @@ export function apply(ctx) {
     panel(ctx)
   } catch (error) {
     ctx.logger?.warn?.(`local-quota: 面板注册失败 ${String(error?.message ?? error)}`)
+  }
+  // 局域网分享/发现：**不**在启动时常驻监听。只有真的发起分享时才占 UDP 端口，
+  // 别人点「搜索附近」时才发探测；插件卸载或重载时把残留的分享端口关掉。
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => {
+      closeAllShares()
+    }, 'local-quota: lan cleanup')
   }
   // 网页版：路由挂在 webServer 上，等依赖就绪再挂。
   ctx.inject(['webServer', 'connection'], (scope) => {

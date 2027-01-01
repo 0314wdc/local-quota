@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
      * 打包时由构建脚本写死的版本号，和 package.json 的 version 一致。
      * 面板里显示它，用来确认手机/另一台电脑装的是哪一版。
      */
-    const PLUGIN_VERSION = '1.4.0';
+    const PLUGIN_VERSION = '1.4.1';
     const REFRESH_MS = 60_000;
     const EXPORT_FILE = 'quota-accounts.json';
 
@@ -886,7 +886,12 @@ window.__ModuleLoader__.load({
         setSearching(true);
         setNote(undefined);
         try {
-          const response = await fetch(NEARBY_PATH, { headers: { accept: 'application/json' } });
+          // POST 才真的发探测；GET 只是读上一次的结果。
+          const response = await fetch(NEARBY_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: '{}',
+          });
           const payload = await response.json().catch(() => undefined);
           if (!response.ok || payload?.ok !== true) {
             if (String(payload?.error ?? '') === 'sharing') {
@@ -921,8 +926,8 @@ window.__ModuleLoader__.load({
           });
           const payload = await response.json().catch(() => undefined);
           if (!response.ok || payload?.ok !== true) {
-            const code = String(payload?.error ?? `http-${response.status}`);
-            if (code === 'stale') {
+          const code = String(payload?.error ?? `http-${response.status}`);
+            if (code === 'stale' || /附近没有这个分享/.test(code)) {
               setNote({ tone: 'warn', text: t('nearbyStale') });
               setPeers((current) => (current ?? []).filter((row) => row.id !== peer.id));
               return;

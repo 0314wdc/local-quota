@@ -160,7 +160,7 @@ const makeCtx = (declared) => new Proxy({
 const plugin = await import(new URL('../index.js', import.meta.url).href)
 ok(JSON.stringify(plugin.inject) === '["llm"]', '插件 inject 声明了 llm', JSON.stringify(plugin.inject))
 plugin.apply(makeCtx(new Set(plugin.inject ?? [])))
-ok(panels.has('usage') && panels.has('routes'), '两个面板都注册了', [...panels.keys()].join(','))
+ok(panels.has('usage') && panels.has('routes') && panels.has('lan'), '三个面板都注册了（含局域网分享）', [...panels.keys()].join(','))
 
 /** 走一遍视图，记录节点类型与父子关系。 */
 function survey(node, out = { nodes: [], pairs: new Set() }, parent = '') {
@@ -172,8 +172,17 @@ function survey(node, out = { nodes: [], pairs: new Set() }, parent = '') {
   return out
 }
 
-// 这些动作只在点开某个顶层表单后才出现在视图里，所以不参与「孤儿动作」判定。
-const dynamicForms = new Set(['edit', 'addModel', 'add', 'import', 'importModels', 'effort', 'closeTarget'])
+/**
+ * 只在特定状态才出现的动作，不参与「孤儿动作」判定：
+ *   - 顶层表单打开后才有：edit/addModel/add/import/importModels/effort/closeTarget/use/dropModel
+ *   - 系统文件选择器才触发：pickImportFile / importPicked
+ *   - 有分享或搜到设备后才有：stopShare / copyShare / importNearby
+ */
+const dynamicForms = new Set([
+  'edit', 'addModel', 'add', 'import', 'importModels', 'effort', 'closeTarget',
+  'use', 'dropModel', 'pickImportFile', 'importPicked',
+  'stopShare', 'copyShare', 'importNearby',
+])
 for (const [id, def] of panels) {
   const view = def.view({}, { locale: 'zh' })
   const walked = survey(view)
@@ -274,53 +283,56 @@ process.env.DSH_HOME = previousHome
 /* ---------- 7. 局域网发现协议 ---------- */
 console.log('\n[7] 局域网发现')
 const lan = await import(new URL('../lib/lan.js', import.meta.url).href)
-ok(lan.subnetBroadcast('192.168.1.5', '255.255.255.0') === '192.168.1.255', '/24 广播地址')
-ok(lan.subnetBroadcast('10.0.3.9', '255.255.0.0') === '10.0.255.255', '/16 广播地址')
-ok(lan.subnetBroadcast('1.2.3.4', '0.0.0.0') === undefined, '拒绝 /0 掩码')
-ok(lan.broadcastTargets([{ broadcast: '192.168.1.255' }]).includes('255.255.255.255'), '总带上全局广播')
+ok(lan.ipToInt('192.168.1.5') === 0xc0a80105, 'IPv4 → 整数')
+ok(lan.ipToInt('256.1.1.1') === null && lan.ipToInt('x') === null, '拒绝非法 IPv4')
+ok(lan.broadcastTargets().includes('255.255.255.255'), '广播目标含全局广播')
+ok(lan.defaultDevice('dsh-go').length > 0, '有默认设备名')
 const future = Date.now() + 60_000
-const reply = lan.parseShareReply({
-  t: 'lq-share', v: 1, nonce: 'n1', instance: 'i1', token: 'a'.repeat(32), port: 5000,
-  expiresAt: future, name: 'quota-accounts.json', platform: 'dsh-go', device: 'phone', count: 2,
-}, '192.168.1.9')
-ok(reply?.url === `http://192.168.1.9:5000/${'a'.repeat(32)}`, '下载地址用 UDP 源地址拼', reply?.url)
-ok(reply?.platform === 'dsh-go' && reply?.count === 2, '平台/账号数透传')
-const badReply = (patch) => lan.parseShareReply({ t: 'lq-share', v: 1, nonce: 'n', instance: 'i', token: 'a'.repeat(32), port: 5000, expiresAt: future, ...patch }, '192.168.1.9')
-ok(badReply({ token: 'zz' }) === undefined, '拒绝非法 token')
-ok(badReply({ port: 70000 }) === undefined, '拒绝非法端口')
-ok(badReply({ expiresAt: Date.now() - 1000 }) === undefined, '拒绝已过期')
-ok(badReply({ v: 2 }) === undefined, '拒绝未知版本')
-ok(lan.parseShareReply({ t: 'lq-share', v: 1, nonce: 'n', instance: 'i', token: 'a'.repeat(32), port: 5000, expiresAt: future }, 'evil.example') === undefined, '拒绝非 IP 来源')
+const ad = lan.parseAdvertisement({
+  t: 'lq-share', v: 1, instance: 'i1', token: 'a'.repeat(32), port: 5000,
+  expiresAt: future, name: 'quota-accounts.json', platform: 'dsh-go', device: 'phone',
+}, Date.now())
+ok(ad?.instance === 'i1' && ad?.platform === 'dsh-go', '解析合法应答')
+const badAd = (patch) => lan.parseAdvertisement({ t: 'lq-share', v: 1, instance: 'i', token: 'a'.repeat(32), port: 5000, expiresAt: future, ...patch }, Date.now())
+ok(badAd({ token: 'zz' }) === null, '拒绝非法 token')
+ok(badAd({ port: 70000 }) === null, '拒绝非法端口')
+ok(badAd({ expiresAt: Date.now() - 1000 }) === null, '拒绝已过期')
+ok(badAd({ v: 2 }) === null, '拒绝未知版本')
+ok(badAd({ t: 'other' }) === null, '拒绝未知类型')
 
-// 起一个真实分享 + UDP 应答，再用一次真实探测确认「搜索才有人应答」。
-const shareServer = await lan.startShareServer({ body: '{"accounts":[]}', ttlMs: 30_000 })
-const instanceId = lan.newInstance()
-const responder = await lan.startResponder(() => ({
-  instance: instanceId,
-  token: shareServer.token,
-  port: shareServer.port,
-  expiresAt: shareServer.expiresAt,
+// 真起一次分享：HTTP 服务 + UDP 应答，验证「搜索才应答、停止后搜不到」。
+const live = await lan.startShare({
+  body: JSON.stringify({ accounts: [{ label: 'smoke账号', group: 'XHH', base: 'https://one.example.com/v1', token: 'hms-aaaaaaaaaaaa9999', models: [{ id: 'm', top: 'max' }] }] }),
   name: 'quota-accounts.json',
   platform: 'desktop',
   device: 'smoke',
-  count: 0,
-}))
-if (responder === undefined) {
-  console.log('  skip UDP 端口不可用（环境限制），跳过真实探测')
+  ttlMs: 30_000,
+})
+ok(/^[0-9a-f]{32}$/.test(live.token), '分享 token 32 位')
+ok(live.urls.length > 0 && live.expiresAt > Date.now(), '分享有链接与到期时间')
+ok(lan.activeShares().some((row) => row.instance === live.instance), '分享出现在 activeShares')
+if (live.discoverable !== true) {
+  console.log('  skip UDP 不可用（环境限制），跳过真实搜索')
 } else {
-  const found = await lan.discoverShares({ timeoutMs: 1200, targets: ['127.0.0.1'] })
-  const hit = found.find((row) => row.instance === instanceId)
-  ok(hit !== undefined, '搜索能发现正在分享的设备')
-  if (hit !== undefined) {
-    const response = await fetch(hit.url)
-    ok(response.status === 200, '按发现结果能下载分享文件')
-    await response.text()
-  }
-  responder.close()
-  const after = await lan.discoverShares({ timeoutMs: 400, targets: ['127.0.0.1'] })
-  ok(!after.some((row) => row.instance === instanceId), '停止分享后搜索不到')
+  const found = await lan.search({ timeoutMs: 1200, targets: ['127.0.0.1'] })
+  // 自己的分享不会被自己搜到
+  ok(!found.some((row) => row.instance === live.instance), '不把自己的分享算成附近设备')
+  const peers = lan.nearbyList()
+  ok(Array.isArray(peers), '附近的候选是数组')
+  ok(peers.every((row) => row.token === undefined && row.url === undefined), '候选里不含 token/URL')
+  const direct = await fetch(live.urls[0])
+  ok(direct.status === 200, '链接本身可直接下载')
+  await direct.text()
 }
-shareServer.close()
+ok(lan.stopShare(live.instance) === true, '停止分享')
+ok(!lan.activeShares().some((row) => row.instance === live.instance), '停止后不再出现在 activeShares')
+ok(lan.stopShare(live.instance) === false, '重复停止返回 false')
+lan.closeAllShares()
+
+// 搜索语义：没人分享时搜不到任何东西（关键：不常驻广播）
+const empty = await lan.search({ timeoutMs: 500, targets: ['127.0.0.1'] })
+ok(empty.length === 0, '没人分享时搜不到')
+ok(typeof lan.status().error === 'string', 'status 报告错误字段')
 
 console.log(`\n${failures === 0 ? '全部通过' : `${failures} 项失败`}`)
 process.exit(failures === 0 ? 0 : 1)
