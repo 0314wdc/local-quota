@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
      * 打包时由构建脚本写死的版本号，和 package.json 的 version 一致。
      * 面板里显示它，用来确认手机/另一台电脑装的是哪一版。
      */
-    const PLUGIN_VERSION = '1.4.3';
+    const PLUGIN_VERSION = '1.4.4';
     const REFRESH_MS = 60_000;
     const EXPORT_FILE = 'quota-accounts.json';
 
@@ -109,6 +109,9 @@ window.__ModuleLoader__.load({
         noVisibleQuota: 'No account is currently showing a quota.',
         startSharing: 'Start sharing',
         startingShare: 'Starting…',
+        dockNoQuota: 'No quota yet',
+        dockHidden: '+{n} more',
+        dockSettings: 'What the strip shows',
         routeSavedMany: 'Added {n} accounts',
         routeCopy: 'Copy',
         routeCopyHint: 'Reuse this account’s endpoint, group and models; only the token is cleared',
@@ -283,6 +286,9 @@ window.__ModuleLoader__.load({
         noVisibleQuota: '当前没有查到余额的账号。',
         startSharing: '开始分享',
         startingShare: '正在开启…',
+        dockNoQuota: '还没查到余额',
+        dockHidden: '还有 {n} 个',
+        dockSettings: '控制台显示设置',
         routeSavedMany: '已添加 {n} 个账号',
         routeCopy: '复制',
         routeCopyHint: '沿用这个账号的接口、归类和模型，只清空 Token',
@@ -649,11 +655,55 @@ window.__ModuleLoader__.load({
     function QuotaDock({ t }) {
       const state = useQuota();
       const data = state.data;
+      // 这里（输入框上面的控制台）才是控制显示内容的地方：
+      // 默认只列有余额的账号，并遵守「最多显示 N 个」；插件面板本身不受影响。
+      const [maxVisible, setMaxVisible] = React.useState(6);
+      const [maxAccounts, setMaxAccounts] = React.useState(8);
+      const [open, setOpen] = React.useState(false);
+      const [note, setNote] = React.useState(undefined);
+
+      React.useEffect(() => {
+        let alive = true;
+        fetch(PREFS_PATH, { headers: { accept: 'application/json' } })
+          .then((response) => response.json().catch(() => undefined))
+          .then((payload) => {
+            if (!alive || payload?.ok !== true) return;
+            if (Number.isFinite(payload?.prefs?.maxVisibleAccounts)) setMaxVisible(payload.prefs.maxVisibleAccounts);
+            if (Number.isFinite(payload?.maxAccounts)) setMaxAccounts(payload.maxAccounts);
+          })
+          .catch(() => {});
+        return () => { alive = false; };
+      }, []);
+
+      const changeMaxVisible = async (value) => {
+        const next = Math.max(1, Number(value) || 6);
+        setMaxVisible(next);
+        try {
+          const response = await fetch(PREFS_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ maxVisibleAccounts: next }),
+          });
+          const payload = await response.json().catch(() => undefined);
+          if (!response.ok || payload?.ok !== true) {
+            setNote(errorText(t, String(payload?.error ?? `http-${response.status}`)));
+            return;
+          }
+          if (Number.isFinite(payload?.prefs?.maxVisibleAccounts)) setMaxVisible(payload.prefs.maxVisibleAccounts);
+          setNote(undefined);
+        } catch (error) {
+          setNote(String(error?.message ?? error));
+        }
+      };
+
       if (data === undefined) return null;
-      // 输入框上方的余量条也只显示有余额的账号。
-      const rows = (Array.isArray(data.accounts) ? data.accounts : []).filter(hasQuotaValue);
-      if (rows.length === 0) return null;
+      const all = Array.isArray(data.accounts) ? data.accounts : [];
+      const withQuota = all.filter(hasQuotaValue);
+      const shown = withQuota.slice(0, Math.max(1, Number(maxVisible) || 6));
+      const hidden = withQuota.length - shown.length;
+      if (all.length === 0) return null;
       const total = typeof data.total === 'number' ? data.total : undefined;
+      const maxOptions = Array.from({ length: Math.max(1, maxAccounts) }, (_, i) => i + 1);
       return h('div', {
         'data-plugin': 'quota-dock',
         style: {
@@ -675,7 +725,9 @@ window.__ModuleLoader__.load({
       },
       h('span', { style: { fontWeight: 600, color: 'var(--dsw-alias-label-primary)', whiteSpace: 'nowrap' } },
         `${t('strip')} ${fmt(total)}`),
-      ...rows.map((row) => {
+      shown.length === 0
+        ? h('span', { style: { color: TONE.mute } }, t('dockNoQuota'))
+        : shown.map((row) => {
         const quota = row.quota ?? {};
         const failed = typeof quota.error === 'string';
         const pct = typeof quota.limit === 'number' && quota.limit > 0 && typeof quota.remaining === 'number'
@@ -701,7 +753,48 @@ window.__ModuleLoader__.load({
         },
         h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis' } }, row.label),
         h('span', { style: { fontWeight: 600, color: tone } }, failed ? '—' : fmt(quota.remaining)));
-      }));
+      }),
+      hidden > 0
+        ? h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', whiteSpace: 'nowrap' } }, t('dockHidden', { n: hidden }))
+        : null,
+      // 控制台自己的设置入口：点「⚙」展开下拉，选最多显示几个。
+      h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', marginLeft: '2px' } },
+        h('button', {
+          type: 'button',
+          title: t('dockSettings'),
+          onClick: () => setOpen(!open),
+          style: {
+            padding: '1px 7px',
+            borderRadius: '999px',
+            border: '1px solid var(--dsw-alias-border-l1)',
+            background: open ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+            color: 'var(--dsw-alias-label-tertiary)',
+            fontSize: '11px',
+            cursor: 'pointer',
+            font: 'inherit',
+            lineHeight: 1.6,
+          },
+        }, '⚙'),
+        open
+          ? h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)' } },
+              t('maxVisible'),
+              h('select', {
+                value: maxVisible,
+                onChange: (event) => changeMaxVisible(event.target.value),
+                style: {
+                  height: '22px',
+                  padding: '0 4px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-2)',
+                  color: 'var(--dsw-alias-label-primary)',
+                  fontSize: '11px',
+                  font: 'inherit',
+                },
+              }, maxOptions.map((n) => h('option', { key: n, value: n }, String(n)))),
+              t('maxVisibleUnit'),
+              note !== undefined ? h('span', { style: { color: TONE.bad } }, note) : null)
+          : null));
     }
 
     /**
@@ -718,47 +811,9 @@ window.__ModuleLoader__.load({
       const [searching, setSearching] = React.useState(false);
       const [importing, setImporting] = React.useState('');
       const [lanOpen, setLanOpen] = React.useState(false);
-      const [maxVisible, setMaxVisible] = React.useState(6);
-      const [maxAccounts, setMaxAccounts] = React.useState(8);
       const rows = data !== undefined && Array.isArray(data.accounts) ? data.accounts : [];
-      // 只显示能拿到余额的账号，再按用户设置的「最多显示几个」截断。
-      const visibleRows = rows.filter(hasQuotaValue).slice(0, Math.max(1, Number(maxVisible) || 6));
-      const hiddenCount = Math.max(0, rows.length - visibleRows.length);
-
-      React.useEffect(() => {
-        let alive = true;
-        fetch(PREFS_PATH, { headers: { accept: 'application/json' } })
-          .then((response) => response.json().catch(() => undefined))
-          .then((payload) => {
-            if (!alive || payload?.ok !== true) return;
-            if (Number.isFinite(payload?.prefs?.maxVisibleAccounts)) {
-              setMaxVisible(payload.prefs.maxVisibleAccounts);
-            }
-            if (Number.isFinite(payload?.maxAccounts)) setMaxAccounts(payload.maxAccounts);
-          })
-          .catch(() => {});
-        return () => { alive = false; };
-      }, []);
-
-      const changeMaxVisible = async (value) => {
-        const next = Math.max(1, Number(value) || 6);
-        setMaxVisible(next);
-        try {
-          const response = await fetch(PREFS_PATH, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ maxVisibleAccounts: next }),
-          });
-          const payload = await response.json().catch(() => undefined);
-          if (!response.ok || payload?.ok !== true) {
-            setNote({ tone: 'bad', text: errorText(t, String(payload?.error ?? `http-${response.status}`)) });
-          } else if (Number.isFinite(payload?.prefs?.maxVisibleAccounts)) {
-            setMaxVisible(payload.prefs.maxVisibleAccounts);
-          }
-        } catch (error) {
-          setNote({ tone: 'bad', text: String(error?.message ?? error) });
-        }
-      };
+      // 这一页（插件面板）按原样显示全部账号；隐藏没有余额的账号和「最多显示几个」
+      // 只在输入框上方的控制台（QuotaDock）里生效。
 
       /** Post one management action and refresh the shared snapshot from the reply. */
       const post = async (path, body) => {
@@ -1203,30 +1258,6 @@ window.__ModuleLoader__.load({
                       ))))
         : null;
 
-      const maxOptions = Array.from({ length: Math.max(1, maxAccounts) }, (_, i) => i + 1);
-      const displayLimit = h('label', {
-        style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' },
-      },
-      t('maxVisible'),
-      h('select', {
-        value: maxVisible,
-        onChange: (event) => changeMaxVisible(event.target.value),
-        style: {
-          height: '28px',
-          padding: '0 6px',
-          borderRadius: '7px',
-          border: '1px solid var(--dsw-alias-border-l1)',
-          background: 'var(--dsw-alias-bg-layer-2)',
-          color: 'var(--dsw-alias-label-primary)',
-          fontSize: '12px',
-          font: 'inherit',
-        },
-      }, maxOptions.map((n) => h('option', { key: n, value: n }, String(n)))),
-      t('maxVisibleUnit'),
-      hiddenCount > 0
-        ? h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, ` · ${t('hiddenAccounts', { n: hiddenCount })}`)
-        : null);
-
       return h('div', {
         'data-plugin': 'quota-tab',
         style: { display: 'flex', flexDirection: 'column', gap: '8px' },
@@ -1237,10 +1268,7 @@ window.__ModuleLoader__.load({
       },
       rows.length === 0
         ? h('div', { style: { fontSize: '13px', lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)' } }, t('empty'))
-        : visibleRows.length === 0
-          ? h('div', { style: { fontSize: '13px', lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)' } }, t('noVisibleQuota'))
-          : visibleRows.map((row) => h(AccountRow, { key: row.id, row, t }))),
-      rows.length > 0 ? displayLimit : null,
+        : rows.map((row) => h(AccountRow, { key: row.id, row, t }))),
       state.phase === 'failed' && h('div', { style: { fontSize: '12px', color: TONE.bad } }, state.error),
       note !== undefined && h('div', {
         style: { fontSize: '12px', color: note.tone === 'bad' ? TONE.bad : note.tone === 'good' ? TONE.good : note.tone === 'warn' ? TONE.warn : 'var(--dsw-alias-label-secondary)' },

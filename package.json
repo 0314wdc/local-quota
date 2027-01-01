@@ -1,6 +1,6 @@
 {
   "name": "local-quota",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "private": true,
   "type": "module",
   "description": "按账号显示 API 站点剩余额度：dsh-go 手机原生界面 + Harness 网页版共用一份配置",
